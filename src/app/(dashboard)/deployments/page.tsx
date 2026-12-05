@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 const REFRESH_INTERVAL = 30; // seconds
 import { API_KEY } from "@/lib/client-api";
@@ -76,20 +76,25 @@ function StatCard({ label, value, color = "#3b82f6", sub }: { label: string; val
 export default function DeploymentsPage() {
   const [data, setData] = useState<DeploymentData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [countdown, setCountdown] = useState(REFRESH_INTERVAL);
-  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [tick, setTick] = useState(0);
+
+  // Keep the countdown as derived state so the timer never performs a side effect
+  // inside a state updater (which can be invoked more than once in Strict Mode).
+  const remaining = tick % REFRESH_INTERVAL;
+  const countdown = remaining === 0 ? REFRESH_INTERVAL : REFRESH_INTERVAL - remaining;
+  const pct = ((REFRESH_INTERVAL - countdown) / REFRESH_INTERVAL) * 100;
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/v1/deployments", { headers: { "x-api-key": API_KEY } });
-      const json = await res.json();
+      if (!res.ok) throw new Error(`Deployment API returned ${res.status}`);
+      const json = (await res.json()) as DeploymentData;
       setData(json);
     } catch {
       setData({ deployments: [], total: 0, stats: { production: 0, preview: 0, ready: 0, error: 0 }, latest: null, fetched_at: new Date().toISOString(), error: "Network error" });
     } finally {
       setLoading(false);
-      setCountdown(REFRESH_INTERVAL);
     }
   }, []);
 
@@ -99,23 +104,16 @@ export default function DeploymentsPage() {
     fetchData();
   }, [fetchData]);
 
-  // Countdown timer + auto-refresh
   useEffect(() => {
-    countdownRef.current = setInterval(() => {
-      setCountdown((c) => {
-        if (c <= 1) {
-          fetchData();
-          return REFRESH_INTERVAL;
-        }
-        return c - 1;
-      });
-    }, 1000);
-    return () => {
-      if (countdownRef.current) clearInterval(countdownRef.current);
-    };
-  }, [fetchData]);
+    const timer = setInterval(() => setTick((value) => value + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
-  const pct = ((REFRESH_INTERVAL - countdown) / REFRESH_INTERVAL) * 100;
+  useEffect(() => {
+    if (tick > 0 && tick % REFRESH_INTERVAL === 0) {
+      void Promise.resolve().then(fetchData);
+    }
+  }, [tick, fetchData]);
 
   return (
     <div>
