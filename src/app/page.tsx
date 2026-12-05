@@ -83,8 +83,8 @@ export default function LandingPage() {
           <Link href="/dashboard" style={{ background: "#3b82f6", color: "white", padding: "14px 32px", borderRadius: 10, textDecoration: "none", fontWeight: 700, fontSize: 16 }}>
             Open Dashboard →
           </Link>
-          <Link href="/api/health" style={{ background: "#0c1526", color: "#e2e8f0", padding: "14px 32px", borderRadius: 10, textDecoration: "none", fontWeight: 600, fontSize: 16, border: "1px solid #1a2d4a" }}>
-            API Health Check
+          <Link href="/api/health" target="_blank" rel="noreferrer" style={{ background: "#0c1526", color: "#e2e8f0", padding: "14px 32px", borderRadius: 10, textDecoration: "none", fontWeight: 600, fontSize: 16, border: "1px solid #1a2d4a" }}>
+            API Health ↗
           </Link>
         </div>
       </section>
