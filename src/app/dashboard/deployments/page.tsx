@@ -80,24 +80,22 @@ export default function DeploymentsPage() {
   const countdown = remaining === 0 ? REFRESH_INTERVAL : REFRESH_INTERVAL - remaining;
   const pct = ((REFRESH_INTERVAL - countdown) / REFRESH_INTERVAL) * 100;
 
-  // fetchData never calls setLoading(true) synchronously — avoids cascading renders
-  const fetchData = useCallback(async () => {
-    try {
-      const res = await fetch("/api/v1/deployments");
-      const json = await res.json();
-      setData(json);
-    } catch {
-      setData({
-        deployments: [],
-        total: 0,
-        stats: { production: 0, preview: 0, ready: 0, error: 0 },
-        latest: null,
-        fetched_at: new Date().toISOString(),
-        error: "Network error",
-      });
-    } finally {
-      setLoading(false);
-    }
+  // Promise chain: setState only reachable in async .then/.catch/.finally callbacks
+  const fetchData = useCallback(() => {
+    fetch("/api/v1/deployments")
+      .then((r) => r.json())
+      .then((json: DeploymentData) => setData(json))
+      .catch(() =>
+        setData({
+          deployments: [],
+          total: 0,
+          stats: { production: 0, preview: 0, ready: 0, error: 0 },
+          latest: null,
+          fetched_at: new Date().toISOString(),
+          error: "Network error",
+        })
+      )
+      .finally(() => setLoading(false));
   }, []);
 
   // Initial fetch — loading starts true, fetchData sets it false when done
