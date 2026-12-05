@@ -39,8 +39,6 @@ function decodeUint16BE(buf: Uint8Array, offset: number): number {
 
 export function hybridSigGenerateKeyPair(): HybridKeyPair {
   const edSeed = randomBytes(32);
-  const edPriv = ed25519.utils.expandPrivateKey(edSeed);
-  void edPriv; // only seed stored; signing uses seed
   const edPub = ed25519.getPublicKey(edSeed);
 
   const { publicKey: mlDsaPub, secretKey: mlDsaSk } = ml_dsa65.keygen();
