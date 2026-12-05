@@ -1,0 +1,78 @@
+name-template: 'v$RESOLVED_VERSION — Production Deploy #${{ env.DEPLOY_COUNT }}'
+tag-template: 'v$RESOLVED_VERSION'
+
+categories:
+  - title: '🔐 Security & Cryptography'
+    labels:
+      - 'security'
+      - 'cryptography'
+      - 'pqc'
+      - 'kms'
+  - title: '✨ Features'
+    labels:
+      - 'feature'
+      - 'enhancement'
+  - title: '🐛 Bug Fixes'
+    labels:
+      - 'fix'
+      - 'bug'
+  - title: '⚡ Performance'
+    labels:
+      - 'performance'
+      - 'benchmark'
+  - title: '📚 Documentation'
+    labels:
+      - 'docs'
+      - 'documentation'
+  - title: '🔧 Infrastructure'
+    labels:
+      - 'infra'
+      - 'ci'
+      - 'docker'
+      - 'deps'
+  - title: '🧪 Tests'
+    labels:
+      - 'test'
+      - 'tests'
+
+change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
+change-title-escapes: '\<*_&'
+
+version-resolver:
+  major:
+    labels:
+      - 'breaking-change'
+  minor:
+    labels:
+      - 'feature'
+      - 'enhancement'
+  patch:
+    labels:
+      - 'fix'
+      - 'bug'
+      - 'security'
+      - 'docs'
+      - 'infra'
+      - 'performance'
+      - 'test'
+  default: patch
+
+template: |
+  ## Hybrid PQC Enterprise Platform — $RESOLVED_VERSION
+
+  **Post-Quantum Cryptographic Suite**
+
+  | Algorithm | Standard | Security Level |
+  |-----------|----------|----------------|
+  | ML-KEM-768 + X25519 | NIST FIPS 203 | 3 |
+  | ML-DSA-65 + Ed25519 | NIST FIPS 204 | 3 |
+
+  ## Changes
+
+  $CHANGES
+
+  ---
+
+  **Full Changelog:** https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
+
+  **Demo API key:** `pqc_live_demo_key_readonly_1234`
