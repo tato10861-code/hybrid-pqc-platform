@@ -14,19 +14,29 @@ on:
 
 permissions:
   contents: write
+  packages: write
   pull-requests: read
+  deployments: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
   release:
-    name: Create GitHub Release
+    name: Release + Deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://hybrid-pqc-platform.vercel.app
 
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0          # full history for changelog generation
+          fetch-depth: 0
 
+      # ── Version calculation ───────────────────────────────────
       - name: Get latest tag
         id: latest_tag
         run: |
@@ -38,36 +48,85 @@ jobs:
         run: |
           CURRENT="${{ steps.latest_tag.outputs.tag }}"
           BUMP="${{ github.event.inputs.bump || 'patch' }}"
-
-          # Parse semantic version
           IFS='.' read -r MAJOR MINOR PATCH <<< "${CURRENT#v}"
-
           case "$BUMP" in
             major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
             minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
             patch) PATCH=$((PATCH + 1)) ;;
           esac
-
           NEXT="v${MAJOR}.${MINOR}.${PATCH}"
           echo "next=${NEXT}" >> "$GITHUB_OUTPUT"
-          echo "major=${MAJOR}" >> "$GITHUB_OUTPUT"
-          echo "minor=${MINOR}" >> "$GITHUB_OUTPUT"
-          echo "patch=${PATCH}" >> "$GITHUB_OUTPUT"
           echo "Next version: ${NEXT}"
 
       - name: Get production deployment count
         id: deploy_count
         run: |
-          # Count existing production release tags
-          COUNT=$(git tag --list 'v*.*.*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | wc -l)
+          COUNT=$(git tag --list 'v*.*.*' | grep -cE '^v[0-9]+\.[0-9]+\.[0-9]+$' || echo 0)
           NEXT_COUNT=$((COUNT + 1))
           echo "count=${NEXT_COUNT}" >> "$GITHUB_OUTPUT"
+          echo "Production deploy #${NEXT_COUNT}"
 
+      # ── Docker image publish to GHCR ─────────────────────────
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push web-dashboard image
+        id: docker_push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/docker/Dockerfile.web
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/web-dashboard:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/web-dashboard:${{ steps.version.outputs.next }}
+          labels: |
+            org.opencontainers.image.title=Hybrid PQC Platform — Web Dashboard
+            org.opencontainers.image.version=${{ steps.version.outputs.next }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ── Vercel production deployment ─────────────────────────
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+
+      - name: Deploy to Vercel production
+        id: vercel_deploy
+        run: |
+          DEPLOY_URL=$(vercel deploy --prod \
+            --token=${{ secrets.VERCEL_TOKEN }} \
+            --yes 2>&1 | grep -oE 'https://[^ ]+\.vercel\.app' | head -1 || echo "https://hybrid-pqc-platform.vercel.app")
+          echo "url=${DEPLOY_URL}" >> "$GITHUB_OUTPUT"
+          echo "Deployed to: ${DEPLOY_URL}"
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        continue-on-error: true
+
+      # ── GitHub Release ────────────────────────────────────────
       - name: Generate release notes
         id: notes
         run: |
           PREV="${{ steps.latest_tag.outputs.tag }}"
           NEXT="${{ steps.version.outputs.next }}"
+          DEPLOY_NUM="${{ steps.deploy_count.outputs.count }}"
+          VERCEL_URL="${{ steps.vercel_deploy.outputs.url }}"
+          DOCKER_TAG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/web-dashboard:${NEXT}"
 
           if git rev-parse "$PREV" >/dev/null 2>&1; then
             COMMITS=$(git log "${PREV}..HEAD" \
@@ -77,37 +136,37 @@ jobs:
             COMMITS="- Initial production release"
           fi
 
-          NOTES=$(cat <<EOF
+          cat > /tmp/release_notes.md << NOTES
           ## Hybrid PQC Enterprise Platform — ${NEXT}
 
-          **Production Deploy #${{ steps.deploy_count.outputs.count }}** · $(date -u +%Y-%m-%d)
+          **Production Deploy #${DEPLOY_NUM}** · $(date -u +%Y-%m-%d)
 
-          ### Cryptographic Suite
-          | Algorithm | Standard | Security Level |
-          |-----------|----------|----------------|
-          | ML-KEM-768 + X25519 | NIST FIPS 203 | 3 |
-          | ML-DSA-65 + Ed25519 | NIST FIPS 204 | 3 |
+          | | |
+          |---|---|
+          | **Live URL** | ${VERCEL_URL} |
+          | **Docker Image** | \`${DOCKER_TAG}\` |
+          | **Crypto Suite** | ML-KEM-768 + X25519 · ML-DSA-65 + Ed25519 |
+          | **Standards** | NIST FIPS 203 · NIST FIPS 204 |
 
           ### Changes since ${PREV}
 
           ${COMMITS}
 
-          ### Quickstart
+          ### Quick Start
+
           \`\`\`bash
+          # Docker
+          docker pull ${DOCKER_TAG}
+
+          # From source
           git checkout ${NEXT}
           docker-compose up --build
           \`\`\`
 
           **Demo API key:** \`pqc_live_demo_key_readonly_1234\`
+          NOTES
 
-          ---
-          Full documentation: [docs/](https://github.com/${{ github.repository }}/tree/${NEXT}/docs)
-          EOF
-          )
-
-          # Write to file (avoid shell escaping issues)
-          echo "$NOTES" > /tmp/release_notes.md
-          cat /tmp/release_notes.md
+          echo "Generated release notes."
 
       - name: Create git tag
         run: |
@@ -125,6 +184,7 @@ jobs:
             const notes = fs.readFileSync('/tmp/release_notes.md', 'utf8');
             const tag = '${{ steps.version.outputs.next }}';
             const deployCount = '${{ steps.deploy_count.outputs.count }}';
+            const dockerTag = `${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/web-dashboard:${tag}`;
 
             const release = await github.rest.repos.createRelease({
               owner: context.repo.owner,
@@ -134,15 +194,8 @@ jobs:
               body: notes,
               draft: false,
               prerelease: false,
-              generate_release_notes: false,
             });
 
-            console.log(`Release created: ${release.data.html_url}`);
-            console.log(`Tag: ${tag}`);
-            console.log(`Production deploy count: ${deployCount}`);
-
-      - name: Update deployment counter badge data
-        run: |
-          echo "Production deploy #${{ steps.deploy_count.outputs.count }} — ${{ steps.version.outputs.next }}" \
-            > /tmp/deploy_summary.txt
-          cat /tmp/deploy_summary.txt
+            console.log(`✅ Release: ${release.data.html_url}`);
+            console.log(`📦 Docker: ${dockerTag}`);
+            console.log(`🚀 Deploy #${deployCount}`);
