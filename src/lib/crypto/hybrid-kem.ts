@@ -4,11 +4,11 @@
  * Per IETF draft-ounsworth-cfrg-kem-combiners
  */
 
-import { mlKem768 } from "@noble/post-quantum/ml-kem";
-import { x25519 } from "@noble/curves/ed25519";
-import { hkdf } from "@noble/hashes/hkdf";
-import { sha256 } from "@noble/hashes/sha256";
-import { randomBytes } from "@noble/hashes/utils";
+import { ml_kem768 as mlKem768 } from "@noble/post-quantum/ml-kem.js";
+import { x25519 } from "@noble/curves/ed25519.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { randomBytes } from "@noble/hashes/utils.js";
 
 export type HybridKEMPublicKey = {
   x25519: Uint8Array;   // 32 bytes

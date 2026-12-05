@@ -4,10 +4,10 @@
  * Both must verify independently for composite verification to pass.
  */
 
-import { mlDsa65 } from "@noble/post-quantum/ml-dsa";
-import { ed25519 } from "@noble/curves/ed25519";
-import { randomBytes } from "@noble/hashes/utils";
-import { sha256 } from "@noble/hashes/sha256";
+import { ml_dsa65 as mlDsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { ed25519 } from "@noble/curves/ed25519.js";
+import { randomBytes } from "@noble/hashes/utils.js";
+import { sha256 } from "@noble/hashes/sha2.js";
 
 export type HybridSigPublicKey = {
   ed25519: Uint8Array;   // 32 bytes
@@ -39,8 +39,6 @@ function decodeUint16BE(buf: Uint8Array, offset: number): number {
 
 export function hybridSigGenerateKeyPair(): HybridKeyPair {
   const edSeed = randomBytes(32);
-  const edPriv = ed25519.utils.expandPrivateKey(edSeed);
-  void edPriv; // only seed stored; signing uses seed
   const edPub = ed25519.getPublicKey(edSeed);
 
   const { publicKey: mlDsaPub, secretKey: mlDsaSk } = mlDsa65.keygen();

@@ -8,7 +8,7 @@ const CreateKeySchema = z.object({
   key_type: z.enum(["kem", "sig"]),
   algo_suite: z.enum(["hybrid-kem-x25519-mlkem768", "hybrid-sig-ed25519-mldsa65"]),
   ttl_days: z.number().min(1).max(3650).optional(),
-  metadata: z.record(z.string()).optional(),
+  metadata: z.record(z.string(), z.string()).optional(),
 });
 
 export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
