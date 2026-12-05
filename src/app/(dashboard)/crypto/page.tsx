@@ -14,7 +14,6 @@ export default function CryptoLabPage() {
   const [kemKey, setKemKey] = useState("");
   const [kemResult, setKemResult] = useState<Record<string, unknown> | null>(null);
   const [kemLoading, setKemLoading] = useState(false);
-  const [decapInput, setDecapInput] = useState("");
   const [decapResult, setDecapResult] = useState<Record<string, unknown> | null>(null);
 
   // Sign state

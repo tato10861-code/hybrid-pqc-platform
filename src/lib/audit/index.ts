@@ -4,6 +4,7 @@
  */
 
 import { v4 as uuidv4 } from "uuid";
+import { createHash } from "node:crypto";
 
 export type AuditAction =
   | "key.create"
@@ -37,8 +38,7 @@ export type AuditEntry = {
 const log: AuditEntry[] = [];
 
 function hashApiKey(apiKey: string): string {
-  // Use first 8 chars of key as identifier (not cryptographically secret, just for tracing)
-  return `${apiKey.slice(0, 12)}...`;
+  return `sha256:${createHash("sha256").update(apiKey, "utf8").digest("hex")}`;
 }
 
 export function auditLog(

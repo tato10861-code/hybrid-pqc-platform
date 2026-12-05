@@ -4,7 +4,7 @@ export async function GET() {
   return NextResponse.json({
     status: "healthy",
     version: "1.0.0",
-    standards: ["FIPS 203", "FIPS 204", "FIPS 205"],
+    standards: ["FIPS 203", "FIPS 204"],
     timestamp: new Date().toISOString(),
   });
 }

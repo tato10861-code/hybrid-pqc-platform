@@ -62,7 +62,7 @@ Keys are generated with OS-level CSPRNG (`os.urandom()` / `crypto.getRandomValue
 
 ### Storage
 
-Private keys are **always** wrapped in an AES-256-GCM envelope before being written to any store. The wrapping key is derived from the tenant's root key held in the KMS. The unwrapped private key exists in memory only during the operation that requires it.
+Private keys are **always** wrapped in an authenticated AES-256-GCM envelope before being written to the local metadata store. The envelope binds the ciphertext to `tenant_id` and `key_id` through AAD, preventing cross-tenant or cross-slot replay. The local demo uses a process-local KEK only outside production; production requires `PQC_MASTER_KEK_HEX` or an external KMS/HSM and fails closed when it is missing. The in-memory store is not a durable production KMS and must be replaced before handling customer keys.
 
 ### Rotation
 

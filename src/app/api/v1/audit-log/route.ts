@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { withAuth } from "@/lib/api-auth";
 import { auditQuery } from "@/lib/audit";

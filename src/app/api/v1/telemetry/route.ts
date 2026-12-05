@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { withAuth } from "@/lib/api-auth";
 import { kmsListKeys } from "@/lib/kms/key-store";
 import { auditStats, auditQuery } from "@/lib/audit";

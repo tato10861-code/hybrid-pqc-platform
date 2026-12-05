@@ -90,10 +90,13 @@ export function serializeSignature(sig: HybridSignature): string {
 
 export function deserializeSignature(encoded: string): HybridSignature {
   const buf = Buffer.from(encoded, "base64url");
+  if (buf.length < 4) throw new Error("Invalid hybrid signature envelope");
   let off = 0;
   const edLen = decodeUint16BE(buf, off); off += 2;
+  if (edLen !== 64 || off + edLen + 2 > buf.length) throw new Error("Invalid Ed25519 signature length");
   const ed25519Sig = buf.subarray(off, off + edLen); off += edLen;
   const mlLen = decodeUint16BE(buf, off); off += 2;
+  if (mlLen !== 3309 || off + mlLen !== buf.length) throw new Error("Invalid ML-DSA-65 signature length");
   const mlDsaSig = buf.subarray(off, off + mlLen);
   return { ed25519Sig, mlDsaSig };
 }
@@ -114,6 +117,7 @@ export function serializeSigPrivateKey(sk: HybridSigPrivateKey): string {
 
 export function deserializeSigPublicKey(encoded: string): HybridSigPublicKey {
   const buf = Buffer.from(encoded, "base64url");
+  if (buf.length !== 32 + 1952) throw new Error("Invalid ML-DSA-65 public key length");
   return {
     ed25519: buf.subarray(0, 32),
     mlDsa: buf.subarray(32),
@@ -122,6 +126,7 @@ export function deserializeSigPublicKey(encoded: string): HybridSigPublicKey {
 
 export function deserializeSigPrivateKey(encoded: string): HybridSigPrivateKey {
   const buf = Buffer.from(encoded, "base64url");
+  if (buf.length !== 32 + 4032) throw new Error("Invalid ML-DSA-65 private key length");
   return {
     ed25519: buf.subarray(0, 32),
     mlDsa: buf.subarray(32),
