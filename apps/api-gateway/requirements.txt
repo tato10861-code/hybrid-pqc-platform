@@ -7,4 +7,4 @@ liboqs-python>=0.16.0
 pytest>=9.0.3
 pytest-cov>=4.0.0
 httpx==0.28.1
-pytest-asyncio==0.24.0
+pytest-asyncio>=0.26.0
