@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const nav = [
-  { href: "/dashboard", label: "Overview", icon: "⬛" },
-  { href: "/dashboard/keys", label: "Key Management", icon: "🔑" },
-  { href: "/dashboard/crypto", label: "Crypto Lab", icon: "🧪" },
-  { href: "/dashboard/policies", label: "Policies", icon: "📋" },
-  { href: "/dashboard/audit", label: "Audit Log", icon: "🔍" },
-  { href: "/dashboard/telemetry", label: "Telemetry", icon: "📊" },
+  { href: "/keys", label: "Key Management", icon: "🔑" },
+  { href: "/crypto", label: "Crypto Lab", icon: "🧪" },
+  { href: "/audit", label: "Audit Log", icon: "🔍" },
+  { href: "/deployments", label: "Deployments", icon: "🚀" },
+  { href: "/telemetry", label: "Telemetry", icon: "📊" },
+  { href: "/policies", label: "Policies", icon: "📋" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -31,7 +31,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <nav style={{ flex: 1, padding: "12px 10px", display: "flex", flexDirection: "column", gap: 2 }}>
           {nav.map((item) => {
-            const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            const active = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <Link
                 key={item.href}
