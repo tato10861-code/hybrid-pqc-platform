@@ -19,6 +19,7 @@ Security constraints:
 """
 
 import hashlib
+import os
 import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -42,9 +43,9 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if origin.strip()],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["X-API-Key", "Authorization", "Content-Type"],
 )
 
 # ---------------------------------------------------------------------------
@@ -54,7 +55,7 @@ _POLICIES: dict[str, dict] = {}
 _KEYS: dict[str, list] = {}           # tenant_id → [key_record, ...]
 _AUDIT: list[dict] = []
 _TENANTS: dict[str, str] = {          # api_key_hash → tenant_id
-    hashlib.sha256(b"pqc_live_demo_key_1234").hexdigest(): "tenant_demo"
+    hashlib.sha256(b"pqc_live_demo_key_readonly_1234").hexdigest(): "tenant_demo"
 }
 
 # ---------------------------------------------------------------------------
