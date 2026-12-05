@@ -197,6 +197,11 @@ jobs:
 
       - name: Validate docker-compose config
         run: docker compose config --quiet
+        env:
+          # Compose only validates that these required variables are non-empty.
+          # These disposable CI values are never used for cryptographic operations.
+          PQC_MASTER_KEK_HEX: 0000000000000000000000000000000000000000000000000000000000000000
+          PROVISIONING_SECRET: ci-compose-validation-only
 
   # ─────────────────────────────────────────────
   # 5. Vercel preview deployment (PRs only)
