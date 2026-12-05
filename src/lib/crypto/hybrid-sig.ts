@@ -4,7 +4,7 @@
  * Both must verify independently for composite verification to pass.
  */
 
-import { mlDsa65 } from "@noble/post-quantum/ml-dsa";
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { ed25519 } from "@noble/curves/ed25519";
 import { randomBytes } from "@noble/hashes/utils";
 import { sha256 } from "@noble/hashes/sha256";
@@ -43,7 +43,7 @@ export function hybridSigGenerateKeyPair(): HybridKeyPair {
   void edPriv; // only seed stored; signing uses seed
   const edPub = ed25519.getPublicKey(edSeed);
 
-  const { publicKey: mlDsaPub, secretKey: mlDsaSk } = mlDsa65.keygen();
+  const { publicKey: mlDsaPub, secretKey: mlDsaSk } = ml_dsa65.keygen();
 
   return {
     publicKey: { ed25519: edPub, mlDsa: mlDsaPub },
@@ -57,7 +57,7 @@ export function hybridSign(
 ): HybridSignature {
   const msgHash = sha256(message);
   const edSig = ed25519.sign(msgHash, sk.ed25519);
-  const mlDsaSig = mlDsa65.sign(sk.mlDsa, msgHash);
+  const mlDsaSig = ml_dsa65.sign(sk.mlDsa, msgHash);
 
   return { ed25519Sig: edSig, mlDsaSig };
 }
@@ -70,7 +70,7 @@ export function hybridVerify(
   try {
     const msgHash = sha256(message);
     const edOk = ed25519.verify(sig.ed25519Sig, msgHash, pk.ed25519);
-    const mlDsaOk = mlDsa65.verify(pk.mlDsa, msgHash, sig.mlDsaSig);
+    const mlDsaOk = ml_dsa65.verify(pk.mlDsa, msgHash, sig.mlDsaSig);
     return edOk && mlDsaOk;
   } catch {
     return false;
