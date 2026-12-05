@@ -80,8 +80,8 @@ export default function DeploymentsPage() {
   const countdown = remaining === 0 ? REFRESH_INTERVAL : REFRESH_INTERVAL - remaining;
   const pct = ((REFRESH_INTERVAL - countdown) / REFRESH_INTERVAL) * 100;
 
+  // fetchData never calls setLoading(true) synchronously — avoids cascading renders
   const fetchData = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/v1/deployments");
       const json = await res.json();
@@ -100,7 +100,7 @@ export default function DeploymentsPage() {
     }
   }, []);
 
-  // Initial fetch
+  // Initial fetch — loading starts true, fetchData sets it false when done
   useEffect(() => {
     fetchData();
   }, [fetchData]);
@@ -132,7 +132,7 @@ export default function DeploymentsPage() {
         {/* Refresh counter */}
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button
-            onClick={fetchData}
+            onClick={() => { setLoading(true); fetchData(); }}
             disabled={loading}
             style={{ background: "#0c1526", border: "1px solid #1a2d4a", color: "#94a3b8", fontSize: 13, padding: "8px 16px", borderRadius: 8, cursor: loading ? "not-allowed" : "pointer", fontWeight: 600, opacity: loading ? 0.5 : 1 }}
           >
