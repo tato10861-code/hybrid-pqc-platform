@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const API_KEY = "pqc_live_demo_key_readonly_1234";
+import { API_KEY } from "@/lib/client-api";
 
 export default function TelemetryPage() {
   const [data, setData] = useState<Record<string, unknown> | null>(null);

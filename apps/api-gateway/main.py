@@ -291,5 +291,8 @@ def _pqc_available() -> bool:
     try:
         import oqs  # noqa: F401
         return True
-    except ImportError:
+    # liboqs-python may attempt a runtime build when its shared library is
+    # absent. Readiness must remain a safe, side-effect-free probe instead of
+    # downloading/building dependencies inside an HTTP request.
+    except Exception:
         return False

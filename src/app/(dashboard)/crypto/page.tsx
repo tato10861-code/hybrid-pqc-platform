@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const API_KEY = "pqc_live_demo_key_readonly_1234";
+import { API_KEY } from "@/lib/client-api";
 
 type KeyInfo = { key_id: string; key_type: string; state: string; algo_suite: string };
 
