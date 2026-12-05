@@ -1,0 +1,82 @@
+# Multi-stage build: compile liboqs from source, then build the slim Python image.
+#
+# Stage 1: Build liboqs C library
+# Stage 2: Build liboqs-python bindings
+# Stage 3: Final slim runtime image
+
+# ---- Stage 1: Build liboqs ----
+FROM python:3.12-slim AS liboqs-builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    cmake \
+    ninja-build \
+    gcc \
+    g++ \
+    libssl-dev \
+    git \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# Pin to a specific OQS release for reproducibility
+ARG OQS_VERSION=0.11.0
+RUN git clone --depth 1 --branch ${OQS_VERSION} \
+    https://github.com/open-quantum-safe/liboqs.git
+
+RUN cmake -S liboqs -B liboqs/build \
+    -G Ninja \
+    -DBUILD_SHARED_LIBS=ON \
+    -DOQS_BUILD_ONLY_LIB=ON \
+    -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build liboqs/build --parallel \
+    && cmake --install liboqs/build --prefix /usr/local
+
+# ---- Stage 2: Build liboqs-python ----
+FROM python:3.12-slim AS python-builder
+
+COPY --from=liboqs-builder /usr/local /usr/local
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN ldconfig
+
+WORKDIR /app
+
+COPY apps/api-gateway/requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir liboqs-python==0.11.0
+
+COPY packages/crypto_core ./packages/crypto_core
+COPY apps/api-gateway/main.py .
+
+# ---- Stage 3: Final runtime ----
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl3 \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=liboqs-builder /usr/local/lib/liboqs.so* /usr/local/lib/
+COPY --from=python-builder /usr/local/lib/python3.12/site-packages \
+     /usr/local/lib/python3.12/site-packages
+COPY --from=python-builder /app /app
+
+RUN ldconfig
+
+WORKDIR /app
+
+ENV PYTHONPATH=/app
+ENV PYTHONUNBUFFERED=1
+
+EXPOSE 8000
+
+# Non-root user for security
+RUN groupadd -r pqc && useradd -r -g pqc pqc
+USER pqc
+
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,51 @@
+services:
+
+  web-dashboard:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - MEMAUDIT_SEMANTIC_WEIGHT=0.65
+      - MEMAUDIT_EMBED_BACKEND=tfidf
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  reverse-proxy:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.nginx
+    ports:
+      - "8080:80"
+    depends_on:
+      - web-dashboard
+      - api-gateway
+    restart: unless-stopped
+
+networks:
+  default:
+    name: hybrid-pqc-net

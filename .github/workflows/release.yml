@@ -1,0 +1,148 @@
+name: Release — Hybrid PQC Platform
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type"
+        required: true
+        default: "patch"
+        type: choice
+        options: [patch, minor, major]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # full history for changelog generation
+
+      - name: Get latest tag
+        id: latest_tag
+        run: |
+          TAG=$(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+          echo "tag=${TAG:-v0.0.0}" >> "$GITHUB_OUTPUT"
+
+      - name: Compute next version
+        id: version
+        run: |
+          CURRENT="${{ steps.latest_tag.outputs.tag }}"
+          BUMP="${{ github.event.inputs.bump || 'patch' }}"
+
+          # Parse semantic version
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${CURRENT#v}"
+
+          case "$BUMP" in
+            major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+            minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+            patch) PATCH=$((PATCH + 1)) ;;
+          esac
+
+          NEXT="v${MAJOR}.${MINOR}.${PATCH}"
+          echo "next=${NEXT}" >> "$GITHUB_OUTPUT"
+          echo "major=${MAJOR}" >> "$GITHUB_OUTPUT"
+          echo "minor=${MINOR}" >> "$GITHUB_OUTPUT"
+          echo "patch=${PATCH}" >> "$GITHUB_OUTPUT"
+          echo "Next version: ${NEXT}"
+
+      - name: Get production deployment count
+        id: deploy_count
+        run: |
+          # Count existing production release tags
+          COUNT=$(git tag --list 'v*.*.*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | wc -l)
+          NEXT_COUNT=$((COUNT + 1))
+          echo "count=${NEXT_COUNT}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release notes
+        id: notes
+        run: |
+          PREV="${{ steps.latest_tag.outputs.tag }}"
+          NEXT="${{ steps.version.outputs.next }}"
+
+          if git rev-parse "$PREV" >/dev/null 2>&1; then
+            COMMITS=$(git log "${PREV}..HEAD" \
+              --pretty=format:"- %s ([%h](https://github.com/${{ github.repository }}/commit/%H))" \
+              --no-merges | head -50)
+          else
+            COMMITS="- Initial production release"
+          fi
+
+          NOTES=$(cat <<EOF
+          ## Hybrid PQC Enterprise Platform — ${NEXT}
+
+          **Production Deploy #${{ steps.deploy_count.outputs.count }}** · $(date -u +%Y-%m-%d)
+
+          ### Cryptographic Suite
+          | Algorithm | Standard | Security Level |
+          |-----------|----------|----------------|
+          | ML-KEM-768 + X25519 | NIST FIPS 203 | 3 |
+          | ML-DSA-65 + Ed25519 | NIST FIPS 204 | 3 |
+
+          ### Changes since ${PREV}
+
+          ${COMMITS}
+
+          ### Quickstart
+          \`\`\`bash
+          git checkout ${NEXT}
+          docker-compose up --build
+          \`\`\`
+
+          **Demo API key:** \`pqc_live_demo_key_readonly_1234\`
+
+          ---
+          Full documentation: [docs/](https://github.com/${{ github.repository }}/tree/${NEXT}/docs)
+          EOF
+          )
+
+          # Write to file (avoid shell escaping issues)
+          echo "$NOTES" > /tmp/release_notes.md
+          cat /tmp/release_notes.md
+
+      - name: Create git tag
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ steps.version.outputs.next }}" \
+            -m "Release ${{ steps.version.outputs.next }} — Production Deploy #${{ steps.deploy_count.outputs.count }}"
+          git push origin "${{ steps.version.outputs.next }}"
+
+      - name: Create GitHub Release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const notes = fs.readFileSync('/tmp/release_notes.md', 'utf8');
+            const tag = '${{ steps.version.outputs.next }}';
+            const deployCount = '${{ steps.deploy_count.outputs.count }}';
+
+            const release = await github.rest.repos.createRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: tag,
+              name: `${tag} — Production Deploy #${deployCount}`,
+              body: notes,
+              draft: false,
+              prerelease: false,
+              generate_release_notes: false,
+            });
+
+            console.log(`Release created: ${release.data.html_url}`);
+            console.log(`Tag: ${tag}`);
+            console.log(`Production deploy count: ${deployCount}`);
+
+      - name: Update deployment counter badge data
+        run: |
+          echo "Production deploy #${{ steps.deploy_count.outputs.count }} — ${{ steps.version.outputs.next }}" \
+            > /tmp/deploy_summary.txt
+          cat /tmp/deploy_summary.txt
