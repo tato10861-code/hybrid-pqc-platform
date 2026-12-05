@@ -22,9 +22,9 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const kv = kmsCreateKey({ tenant_id: tenant.tenant_id, ...parsed.data });
+    const kv = await kmsCreateKey({ tenant_id: tenant.tenant_id, ...parsed.data });
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       api_key: apiKey,
       action: "key.create",
@@ -42,6 +42,6 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
 });
 
 export const GET = withAuth(async (_req, { tenant }) => {
-  const keys = kmsListKeys(tenant.tenant_id).map(kmsRedactedView);
+  const keys = (await kmsListKeys(tenant.tenant_id)).map(kmsRedactedView);
   return NextResponse.json({ items: keys, total: keys.length });
 });

@@ -26,11 +26,11 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const kv = kmsGetKey(parsed.data.key_id, tenant.tenant_id);
+    const kv = await kmsGetKey(parsed.data.key_id, tenant.tenant_id);
     if (!kv) return NextResponse.json({ error: "Key not found" }, { status: 404 });
     if (kv.key_type !== "kem") return NextResponse.json({ error: "Key is not a KEM key" }, { status: 400 });
 
-    const privKeyEncoded = kmsGetPrivateKey(parsed.data.key_id, tenant.tenant_id);
+    const privKeyEncoded = await kmsGetPrivateKey(parsed.data.key_id, tenant.tenant_id);
     if (!privKeyEncoded) return NextResponse.json({ error: "Private key unavailable" }, { status: 403 });
 
     const recipientPub = deserializePublicKey(kv.public_key);
@@ -48,7 +48,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
 
     const latencyMs = performance.now() - start;
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       api_key: apiKey,
       action: "crypto.decapsulate",

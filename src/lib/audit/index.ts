@@ -1,99 +1,12 @@
-/**
- * Immutable security audit log.
- * No secrets, keys, or plaintext sensitive data are ever stored here.
- */
-
 import { v4 as uuidv4 } from "uuid";
 import { createHash } from "node:crypto";
+import { dbReady } from "@/lib/db";
 
-export type AuditAction =
-  | "key.create"
-  | "key.rotate"
-  | "key.revoke"
-  | "key.read"
-  | "crypto.encapsulate"
-  | "crypto.decapsulate"
-  | "crypto.sign"
-  | "crypto.verify"
-  | "policy.create"
-  | "policy.update"
-  | "tenant.create"
-  | "auth.success"
-  | "auth.failure"
-  | "rate_limit.exceeded";
-
-export type AuditEntry = {
-  event_id: string;
-  tenant_id: string;
-  actor_id: string | null;    // API key hash (never raw key)
-  action: AuditAction;
-  resource_id: string | null; // key_id, policy_id, etc.
-  outcome: "success" | "failure";
-  source_ip: string | null;
-  user_agent: string | null;
-  timestamp: string;
-  details: Record<string, string | number | boolean>;
-};
-
+export type AuditAction = "key.create" | "key.rotate" | "key.revoke" | "key.read" | "crypto.encapsulate" | "crypto.decapsulate" | "crypto.sign" | "crypto.verify" | "policy.create" | "policy.update" | "tenant.create" | "auth.success" | "auth.failure" | "rate_limit.exceeded";
+export type AuditEntry = { event_id: string; tenant_id: string; actor_id: string | null; action: AuditAction; resource_id: string | null; outcome: "success" | "failure"; source_ip: string | null; user_agent: string | null; timestamp: string; details: Record<string, string | number | boolean> };
 const log: AuditEntry[] = [];
-
-function hashApiKey(apiKey: string): string {
-  return `sha256:${createHash("sha256").update(apiKey, "utf8").digest("hex")}`;
-}
-
-export function auditLog(
-  entry: Omit<AuditEntry, "event_id" | "timestamp" | "actor_id"> & {
-    api_key?: string;
-    actor_id?: string | null;
-  }
-): AuditEntry {
-  const { api_key, actor_id: explicitActorId, ...rest } = entry;
-  const event: AuditEntry = {
-    ...rest,
-    event_id: `evt_${uuidv4().replace(/-/g, "").slice(0, 20)}`,
-    actor_id: api_key ? hashApiKey(api_key) : (explicitActorId ?? null),
-    timestamp: new Date().toISOString(),
-  };
-  log.push(event);
-  if (log.length > 10_000) log.shift(); // cap in-memory buffer
-  return event;
-}
-
-export function auditQuery(opts: {
-  tenant_id: string;
-  action?: AuditAction;
-  resource_id?: string;
-  limit?: number;
-  offset?: number;
-}): { items: AuditEntry[]; total: number } {
-  let filtered = log.filter((e) => e.tenant_id === opts.tenant_id);
-  if (opts.action) filtered = filtered.filter((e) => e.action === opts.action);
-  if (opts.resource_id)
-    filtered = filtered.filter((e) => e.resource_id === opts.resource_id);
-
-  filtered = filtered.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-  const total = filtered.length;
-  const offset = opts.offset ?? 0;
-  const limit = Math.min(opts.limit ?? 50, 200);
-
-  return { items: filtered.slice(offset, offset + limit), total };
-}
-
-export function auditStats(tenantId: string): {
-  total: number;
-  by_action: Record<string, number>;
-  failures_24h: number;
-} {
-  const entries = log.filter((e) => e.tenant_id === tenantId);
-  const cutoff = new Date(Date.now() - 86_400_000).toISOString();
-
-  const by_action: Record<string, number> = {};
-  let failures_24h = 0;
-
-  for (const e of entries) {
-    by_action[e.action] = (by_action[e.action] ?? 0) + 1;
-    if (e.outcome === "failure" && e.timestamp > cutoff) failures_24h++;
-  }
-
-  return { total: entries.length, by_action, failures_24h };
-}
+function hashApiKey(apiKey: string) { return `sha256:${createHash("sha256").update(apiKey, "utf8").digest("hex")}`; }
+function rowToEntry(row: Record<string, unknown>): AuditEntry { return { event_id: String(row.event_id), tenant_id: String(row.tenant_id), actor_id: row.actor_id ? String(row.actor_id) : null, action: row.action as AuditAction, resource_id: row.resource_id ? String(row.resource_id) : null, outcome: row.outcome as "success" | "failure", source_ip: row.source_ip ? String(row.source_ip) : null, user_agent: row.user_agent ? String(row.user_agent) : null, timestamp: new Date(String(row.timestamp)).toISOString(), details: (row.details ?? {}) as Record<string, string | number | boolean> }; }
+export async function auditLog(entry: Omit<AuditEntry, "event_id" | "timestamp" | "actor_id"> & { api_key?: string; actor_id?: string | null }): Promise<AuditEntry> { const { api_key, actor_id: explicitActorId, ...rest } = entry; const event: AuditEntry = { ...rest, event_id: `evt_${uuidv4().replace(/-/g, "").slice(0, 20)}`, actor_id: api_key ? hashApiKey(api_key) : (explicitActorId ?? null), timestamp: new Date().toISOString() }; const sql = await dbReady(); if (sql) await sql`INSERT INTO pqc_audit_log (event_id,tenant_id,actor_id,action,resource_id,outcome,source_ip,user_agent,timestamp,details) VALUES (${event.event_id},${event.tenant_id},${event.actor_id},${event.action},${event.resource_id},${event.outcome},${event.source_ip},${event.user_agent},${event.timestamp},${JSON.stringify(event.details)})`; else { log.push(event); if (log.length > 10000) log.shift(); } return event; }
+export async function auditQuery(opts: { tenant_id: string; action?: AuditAction; resource_id?: string; limit?: number; offset?: number }): Promise<{ items: AuditEntry[]; total: number }> { const limit = Math.min(opts.limit ?? 50, 200); const offset = opts.offset ?? 0; const sql = await dbReady(); if (sql) { const rows = await sql`SELECT * FROM pqc_audit_log WHERE tenant_id=${opts.tenant_id} ${opts.action ? sql`AND action=${opts.action}` : sql``} ${opts.resource_id ? sql`AND resource_id=${opts.resource_id}` : sql``} ORDER BY timestamp DESC LIMIT ${limit} OFFSET ${offset}`; const count = await sql`SELECT COUNT(*)::int AS total FROM pqc_audit_log WHERE tenant_id=${opts.tenant_id} ${opts.action ? sql`AND action=${opts.action}` : sql``} ${opts.resource_id ? sql`AND resource_id=${opts.resource_id}` : sql``}`; return { items: rows.map((r) => rowToEntry(r as Record<string, unknown>)), total: Number(count[0]?.total ?? 0) }; } let filtered = log.filter((e) => e.tenant_id === opts.tenant_id); if (opts.action) filtered = filtered.filter((e) => e.action === opts.action); if (opts.resource_id) filtered = filtered.filter((e) => e.resource_id === opts.resource_id); filtered.sort((a, b) => b.timestamp.localeCompare(a.timestamp)); return { items: filtered.slice(offset, offset + limit), total: filtered.length }; }
+export async function auditStats(tenantId: string) { const sql = await dbReady(); if (sql) { const rows = await sql`SELECT action, COUNT(*)::int AS count, COUNT(*) FILTER (WHERE outcome='failure' AND timestamp > NOW() - INTERVAL '24 hours')::int AS failures FROM pqc_audit_log WHERE tenant_id=${tenantId} GROUP BY action`; const total = rows.reduce((n, r) => n + Number(r.count), 0); return { total, by_action: Object.fromEntries(rows.map((r) => [String(r.action), Number(r.count)])), failures_24h: rows.reduce((n, r) => n + Number(r.failures), 0) }; } const entries = log.filter((e) => e.tenant_id === tenantId); const by_action: Record<string, number> = {}; let failures_24h = 0; const cutoff = new Date(Date.now() - 86400000).toISOString(); for (const e of entries) { by_action[e.action] = (by_action[e.action] ?? 0) + 1; if (e.outcome === "failure" && e.timestamp > cutoff) failures_24h++; } return { total: entries.length, by_action, failures_24h }; }

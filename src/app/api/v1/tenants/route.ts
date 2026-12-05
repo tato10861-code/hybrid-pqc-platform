@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
 
     const tenant = tenantCreate(parsed.data.name);
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       actor_id: "system",
       action: "tenant.create",

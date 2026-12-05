@@ -28,7 +28,7 @@ This platform provides a hybrid cryptographic foundation for controlled evaluati
 git clone https://github.com/tato10861-code/hybrid-pqc-platform.git
 cd hybrid-pqc-platform
 cp .env.example .env
-# Set PQC_MASTER_KEK_HEX and PROVISIONING_SECRET in .env before starting.
+# Set PQC_MASTER_KEK_HEX, PROVISIONING_SECRET, and DATABASE_URL in .env before starting.
 docker-compose up --build
 ```
 
@@ -147,7 +147,7 @@ python tests/benchmarks/benchmark_handshake.py
 | Encryption != Authorization | Separate layers, no shared state |
 | Private keys never in API responses | `kmsRedactedView()` strips all private fields |
 | API keys hashed, never stored raw | SHA-256 before any persistence or logging |
-| Audit trail | Append-only demo trail; production requires durable central storage |
+| Audit trail | Append-only Neon PostgreSQL storage when `DATABASE_URL` is configured |
 | PQC size constraints respected | nginx buffers, payload limits all configured |
 
 **Full security model:** [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md)

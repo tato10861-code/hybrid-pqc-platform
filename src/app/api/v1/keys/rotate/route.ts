@@ -14,9 +14,9 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const { oldKey, newKey } = kmsRotateKey(parsed.data.key_id, tenant.tenant_id);
+    const { oldKey, newKey } = await kmsRotateKey(parsed.data.key_id, tenant.tenant_id);
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       api_key: apiKey,
       action: "key.rotate",

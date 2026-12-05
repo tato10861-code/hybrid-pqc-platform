@@ -5,9 +5,9 @@ import { auditStats, auditQuery } from "@/lib/audit";
 import { ALGO_SUITES } from "@/lib/crypto";
 
 export const GET = withAuth(async (_req, { tenant }) => {
-  const keys = kmsListKeys(tenant.tenant_id);
-  const stats = auditStats(tenant.tenant_id);
-  const recentOps = auditQuery({ tenant_id: tenant.tenant_id, limit: 10 });
+  const keys = await kmsListKeys(tenant.tenant_id);
+  const stats = await auditStats(tenant.tenant_id);
+  const recentOps = await auditQuery({ tenant_id: tenant.tenant_id, limit: 10 });
 
   const keysByState = {
     active: keys.filter((k) => k.state === "active").length,
