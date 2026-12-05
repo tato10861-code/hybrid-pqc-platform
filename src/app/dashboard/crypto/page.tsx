@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const API_KEY = "pqc_live_demo_key_readonly_1234";
+import { API_KEY } from "@/lib/client-api";
 
 type KeyInfo = { key_id: string; key_type: string; state: string; algo_suite: string };
 
@@ -14,7 +14,6 @@ export default function CryptoLabPage() {
   const [kemKey, setKemKey] = useState("");
   const [kemResult, setKemResult] = useState<Record<string, unknown> | null>(null);
   const [kemLoading, setKemLoading] = useState(false);
-  const [decapInput, setDecapInput] = useState("");
   const [decapResult, setDecapResult] = useState<Record<string, unknown> | null>(null);
 
   // Sign state

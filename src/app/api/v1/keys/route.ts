@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withAuth } from "@/lib/api-auth";
 import { kmsCreateKey, kmsListKeys, kmsRedactedView } from "@/lib/kms/key-store";
@@ -7,8 +7,11 @@ import { auditLog } from "@/lib/audit";
 const CreateKeySchema = z.object({
   key_type: z.enum(["kem", "sig"]),
   algo_suite: z.enum(["hybrid-kem-x25519-mlkem768", "hybrid-sig-ed25519-mldsa65"]),
-  ttl_days: z.number().min(1).max(3650).optional(),
-  metadata: z.record(z.string(), z.string()).optional(),
+  ttl_days: z.number().int().min(1).max(3650).optional(),
+  metadata: z.record(z.string().max(64), z.string().max(256)).refine((value) => Object.keys(value).length <= 20).optional(),
+}).superRefine((value, ctx) => {
+  const expected = value.key_type === "kem" ? "hybrid-kem-x25519-mlkem768" : "hybrid-sig-ed25519-mldsa65";
+  if (value.algo_suite !== expected) ctx.addIssue({ code: "custom", path: ["algo_suite"], message: "key_type and algo_suite must match" });
 });
 
 export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
@@ -19,9 +22,9 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const kv = kmsCreateKey({ tenant_id: tenant.tenant_id, ...parsed.data });
+    const kv = await kmsCreateKey({ tenant_id: tenant.tenant_id, ...parsed.data });
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       api_key: apiKey,
       action: "key.create",
@@ -39,6 +42,6 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
 });
 
 export const GET = withAuth(async (_req, { tenant }) => {
-  const keys = kmsListKeys(tenant.tenant_id).map(kmsRedactedView);
+  const keys = (await kmsListKeys(tenant.tenant_id)).map(kmsRedactedView);
   return NextResponse.json({ items: keys, total: keys.length });
 });

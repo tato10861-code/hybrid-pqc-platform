@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 
 const REFRESH_INTERVAL = 30; // seconds
+import { API_KEY } from "@/lib/client-api";
 
 type Deployment = {
   uid: string;
@@ -96,10 +97,13 @@ export default function DeploymentsPage() {
         })
       )
       .finally(() => setLoading(false));
+
   }, []);
 
   // Initial fetch — loading starts true, fetchData sets it false when done
   useEffect(() => {
+    // Initial synchronization with the external deployment API.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchData();
   }, [fetchData]);
 
@@ -113,6 +117,7 @@ export default function DeploymentsPage() {
   useEffect(() => {
     if (tick > 0 && tick % REFRESH_INTERVAL === 0) {
       fetchData();
+
     }
   }, [tick, fetchData]);
 

@@ -115,6 +115,7 @@ export function serializePrivateKey(sk: HybridKEMPrivateKey): string {
 
 export function deserializePublicKey(encoded: string): HybridKEMPublicKey {
   const buf = Buffer.from(encoded, "base64url");
+  if (buf.length !== 32 + 1184) throw new Error("Invalid ML-KEM-768 public key length");
   return {
     x25519: buf.subarray(0, 32),
     mlKem: buf.subarray(32),
@@ -123,6 +124,7 @@ export function deserializePublicKey(encoded: string): HybridKEMPublicKey {
 
 export function deserializePrivateKey(encoded: string): HybridKEMPrivateKey {
   const buf = Buffer.from(encoded, "base64url");
+  if (buf.length !== 32 + 2400) throw new Error("Invalid ML-KEM-768 private key length");
   return {
     x25519: buf.subarray(0, 32),
     mlKem: buf.subarray(32),

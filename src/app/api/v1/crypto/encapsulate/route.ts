@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withAuth } from "@/lib/api-auth";
-import { kmsGetKey } from "@/lib/kms/key-store";
+import { kmsGetKey, kmsKeyIsExpired } from "@/lib/kms/key-store";
 import {
   hybridKemEncapsulate,
   deserializePublicKey,
@@ -21,13 +21,14 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const kv = kmsGetKey(parsed.data.key_id, tenant.tenant_id);
+    const kv = await kmsGetKey(parsed.data.key_id, tenant.tenant_id);
     if (!kv) {
       return NextResponse.json({ error: "Key not found" }, { status: 404 });
     }
     if (kv.key_type !== "kem") {
       return NextResponse.json({ error: "Key is not a KEM key" }, { status: 400 });
     }
+    if (kmsKeyIsExpired(kv)) return NextResponse.json({ error: "Key has expired" }, { status: 410 });
     if (kv.state === "revoked" || kv.state === "retired") {
       return NextResponse.json({ error: "Key is not available for encapsulation" }, { status: 400 });
     }
@@ -37,7 +38,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
 
     const latencyMs = performance.now() - start;
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       api_key: apiKey,
       action: "crypto.encapsulate",
@@ -58,10 +59,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       key_id: kv.key_id,
       latency_ms: Math.round(latencyMs),
     });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Encapsulation failed" },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ error: "Encapsulation failed" }, { status: 500 });
   }
 });
