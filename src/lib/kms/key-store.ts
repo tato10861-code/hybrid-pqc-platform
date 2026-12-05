@@ -4,7 +4,7 @@
  * State machine: active → verify_only → revoked | retired
  */
 
-import { randomBytes } from "@noble/hashes/utils";
+import { randomBytes } from "@noble/hashes/utils.js";
 import { v4 as uuidv4 } from "uuid";
 import {
   hybridKemGenerateKeyPair,

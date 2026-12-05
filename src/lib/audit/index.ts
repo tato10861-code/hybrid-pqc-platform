@@ -42,15 +42,16 @@ function hashApiKey(apiKey: string): string {
 }
 
 export function auditLog(
-  entry: Omit<AuditEntry, "event_id" | "timestamp"> & {
+  entry: Omit<AuditEntry, "event_id" | "timestamp" | "actor_id"> & {
     api_key?: string;
+    actor_id?: string | null;
   }
 ): AuditEntry {
-  const { api_key, ...rest } = entry;
+  const { api_key, actor_id: explicitActorId, ...rest } = entry;
   const event: AuditEntry = {
     ...rest,
     event_id: `evt_${uuidv4().replace(/-/g, "").slice(0, 20)}`,
-    actor_id: api_key ? hashApiKey(api_key) : rest.actor_id,
+    actor_id: api_key ? hashApiKey(api_key) : (explicitActorId ?? null),
     timestamp: new Date().toISOString(),
   };
   log.push(event);
