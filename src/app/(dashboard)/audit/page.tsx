@@ -35,6 +35,7 @@ export default function AuditPage() {
   const [actionFilter, setActionFilter] = useState("");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     const params = new URLSearchParams({ limit: "50" });
     if (actionFilter) params.set("action", actionFilter);
