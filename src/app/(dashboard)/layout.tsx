@@ -7,6 +7,7 @@ const nav = [
   { href: "/dashboard", label: "Overview", icon: "⬛" },
   { href: "/dashboard/keys", label: "Key Management", icon: "🔑" },
   { href: "/dashboard/crypto", label: "Crypto Lab", icon: "🧪" },
+  { href: "/dashboard/deployments", label: "Deployments", icon: "🚀" },
   { href: "/dashboard/policies", label: "Policies", icon: "📋" },
   { href: "/dashboard/audit", label: "Audit Log", icon: "🔍" },
   { href: "/dashboard/telemetry", label: "Telemetry", icon: "📊" },
