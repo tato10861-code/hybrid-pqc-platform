@@ -198,6 +198,7 @@ jobs:
       - name: Validate docker-compose config
         env:
           PQC_MASTER_KEK_HEX: "0000000000000000000000000000000000000000000000000000000000000000"
+          PROVISIONING_SECRET: "ci-placeholder-secret"
         run: docker compose config --quiet
 
   # ─────────────────────────────────────────────
