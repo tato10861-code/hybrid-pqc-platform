@@ -7,8 +7,11 @@ import { auditLog } from "@/lib/audit";
 const CreateKeySchema = z.object({
   key_type: z.enum(["kem", "sig"]),
   algo_suite: z.enum(["hybrid-kem-x25519-mlkem768", "hybrid-sig-ed25519-mldsa65"]),
-  ttl_days: z.number().min(1).max(3650).optional(),
-  metadata: z.record(z.string(), z.string()).optional(),
+  ttl_days: z.number().int().min(1).max(3650).optional(),
+  metadata: z.record(z.string().max(64), z.string().max(256)).refine((value) => Object.keys(value).length <= 20).optional(),
+}).superRefine((value, ctx) => {
+  const expected = value.key_type === "kem" ? "hybrid-kem-x25519-mlkem768" : "hybrid-sig-ed25519-mldsa65";
+  if (value.algo_suite !== expected) ctx.addIssue({ code: "custom", path: ["algo_suite"], message: "key_type and algo_suite must match" });
 });
 
 export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {

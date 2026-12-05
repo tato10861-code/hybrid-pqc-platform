@@ -6,13 +6,13 @@
 
 Adversaries with access to network traffic may store encrypted sessions today, then decrypt them retrospectively once a cryptographically-relevant quantum computer (CRQC) is operational. NIST estimates CRQCs capable of breaking RSA-2048 and X25519 may emerge within 10–15 years.
 
-**Mitigation:** All sensitive key material and long-lived secrets are encrypted with a hybrid construction combining classical and post-quantum algorithms. Breaking the combined scheme requires breaking *both* simultaneously.
+**Mitigation:** The platform provides a versioned hybrid construction combining classical and post-quantum primitives. Its security claim depends on the final wire format, KDF binding, implementation review, and operational controls; this repository is not a validated cryptographic module.
 
 ### Secondary Threat: Algorithm Break
 
 A theoretical break of one algorithm family (classical or PQC) renders data protected only by that algorithm vulnerable.
 
-**Mitigation:** The hybrid construction is designed so that security holds as long as *at least one* of the two algorithms remains unbroken.
+**Mitigation:** The design goal is resilience if one primitive family is weakened, but this property must not be treated as a formal combiner guarantee until the wire format, ciphertext binding, and cross-language test vectors are finalized and independently reviewed.
 
 ### Tertiary Threat: Insider / Lateral Movement
 
@@ -49,7 +49,7 @@ These invariants are enforced architecturally and must not be violated:
 | NIST FIPS 204 | ML-DSA-65  | Digital signatures, security level 3 |
 | RFC 7748     | X25519     | Classical DH (hybrid KEM) |
 | RFC 8032     | Ed25519    | Classical signatures (hybrid sig) |
-| RFC 5869     | HKDF-SHA256| KEM combiner per draft-ounsworth-cfrg-kem-combiners |
+| RFC 5869     | HKDF-SHA256| KDF primitive used by the versioned internal construction; not an IETF combiner compliance claim |
 | NIST SP 800-38D | AES-256-GCM | Envelope encryption for key wrapping |
 
 ---

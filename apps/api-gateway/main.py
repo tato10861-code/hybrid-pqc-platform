@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException, Header, Depends, status
+from fastapi import FastAPI, HTTPException, Header, Depends, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -121,20 +121,19 @@ class RotateRequest(BaseModel):
 
 
 class SignRequest(BaseModel):
-    key_id: str
-    message_b64: str = Field(description="Base64url-encoded message bytes")
+    key_id: str = Field(min_length=1, max_length=128)
+    message_b64: str = Field(min_length=1, max_length=1_398_104, description="Base64url-encoded message bytes")
 
 
 class VerifyRequest(BaseModel):
-    key_id: str
-    message_b64: str
-    classical_sig: str = Field(description="Hex-encoded Ed25519 signature")
-    pqc_sig: str = Field(description="Hex-encoded ML-DSA-65 signature")
+    key_id: str = Field(min_length=1, max_length=128)
+    message_b64: str = Field(min_length=1, max_length=1_398_104)
+    classical_sig: str = Field(min_length=128, max_length=128, description="Hex-encoded Ed25519 signature")
+    pqc_sig: str = Field(min_length=6618, max_length=6618, description="Hex-encoded ML-DSA-65 signature")
 
 
 class TenantProvisionRequest(BaseModel):
     tenant_id: str = Field(min_length=3, max_length=64)
-    api_key: str = Field(min_length=16, max_length=128)
 
 
 # ---------------------------------------------------------------------------
@@ -142,14 +141,18 @@ class TenantProvisionRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 @app.post("/api/v1/tenants", status_code=status.HTTP_201_CREATED, tags=["Tenants"])
-def provision_tenant(body: TenantProvisionRequest):
-    """Register a new tenant and API key."""
-    h = _hash_key(body.api_key)
+def provision_tenant(body: TenantProvisionRequest, x_provisioning_secret: str = Header(...)):
+    """Register a tenant only with the server-side provisioning secret."""
+    expected = os.getenv("PROVISIONING_SECRET")
+    if not expected or x_provisioning_secret != expected:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Provisioning is restricted.")
+    api_key = "pqc_live_" + uuid.uuid4().hex + uuid.uuid4().hex
+    h = _hash_key(api_key)
     if h in _TENANTS:
         raise HTTPException(status_code=409, detail="API key already registered.")
     _TENANTS[h] = body.tenant_id
     _audit(body.tenant_id, "tenant.create", body.tenant_id)
-    return {"tenant_id": body.tenant_id, "status": "provisioned"}
+    return {"tenant_id": body.tenant_id, "status": "provisioned", "api_key": api_key}
 
 
 # ---------------------------------------------------------------------------
@@ -242,14 +245,7 @@ def sign_message(body: SignRequest, tenant_id: str = Depends(require_tenant)):
     API. The KMS signs internally and returns only the composite signature.
     This stub returns a demo response.
     """
-    _audit(tenant_id, "crypto.sign", body.key_id)
-    return {
-        "key_id": body.key_id,
-        "algo_suite": "Ed25519+ML-DSA-65",
-        "classical_sig": "demo_ed25519_sig_hex",
-        "pqc_sig": "demo_mldsa65_sig_hex",
-        "note": "In production, signing is performed inside the isolated KMS.",
-    }
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Signing requires a configured KMS backend.")
 
 
 @app.post("/api/v1/crypto/verify", tags=["Crypto"])
@@ -258,15 +254,7 @@ def verify_signature(body: VerifyRequest, tenant_id: str = Depends(require_tenan
     Verify a composite hybrid signature (Ed25519 + ML-DSA-65).
     Both components must be valid; a failure in either invalidates the signature.
     """
-    _audit(tenant_id, "crypto.verify", body.key_id)
-    # Real implementation would call HybridCryptoEngine.verify()
-    return {
-        "key_id": body.key_id,
-        "valid": True,
-        "classical_valid": True,
-        "pqc_valid": True,
-        "note": "Both Ed25519 AND ML-DSA-65 verified independently.",
-    }
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Verification requires a configured key backend.")
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +263,7 @@ def verify_signature(body: VerifyRequest, tenant_id: str = Depends(require_tenan
 
 @app.get("/api/v1/audit-logs", tags=["Audit"])
 def get_audit_logs(
-    limit: int = 50,
+    limit: int = Query(default=50, ge=1, le=200),
     action: Optional[str] = None,
     tenant_id: str = Depends(require_tenant),
 ):

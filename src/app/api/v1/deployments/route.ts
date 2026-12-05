@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
+import { withAuth } from "@/lib/api-auth";
 
 const VERCEL_TOKEN = process.env.VERCEL_TOKEN;
 const VERCEL_PROJECT_ID = process.env.VERCEL_PROJECT_ID;
 const VERCEL_ORG_ID = process.env.VERCEL_ORG_ID;
 
 
-export async function GET() {
+export const GET = withAuth(async () => {
   if (!VERCEL_TOKEN || !VERCEL_PROJECT_ID) {
     return NextResponse.json(
-      { error: "VERCEL_TOKEN or VERCEL_PROJECT_ID not configured", deployments: [], total: 0 },
+      { error: "Deployment telemetry is not configured", deployments: [], total: 0 },
       { status: 503 }
     );
   }
@@ -23,8 +24,8 @@ export async function GET() {
     });
 
     if (!res.ok) {
-      const err = await res.text();
-      return NextResponse.json({ error: `Vercel API error: ${res.status}`, detail: err }, { status: res.status });
+      await res.text();
+      return NextResponse.json({ error: "Deployment provider unavailable" }, { status: 502 });
     }
 
     const data = await res.json();
@@ -61,7 +62,7 @@ export async function GET() {
       latest: deployments[0] ?? null,
       fetched_at: new Date().toISOString(),
     });
-  } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Unable to load deployment telemetry" }, { status: 502 });
   }
-}
+});

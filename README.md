@@ -1,7 +1,7 @@
 # Hybrid PQC Enterprise Platform
 
 **Enterprise-grade post-quantum cryptography as a service.**  
-NIST FIPS 203 (ML-KEM-768) + FIPS 204 (ML-DSA-65) over classical X25519 / Ed25519 — ready for commercial deployment or acquisition.
+NIST FIPS 203 (ML-KEM-768) + FIPS 204 (ML-DSA-65) over classical X25519 / Ed25519 — an evaluation-grade foundation for staged enterprise hardening.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE.md)
 [![NIST FIPS 203](https://img.shields.io/badge/NIST-FIPS%20203-green)](https://csrc.nist.gov/pubs/fips/203/final)
@@ -18,7 +18,7 @@ NIST FIPS 203 (ML-KEM-768) + FIPS 204 (ML-DSA-65) over classical X25519 / Ed2551
 
 The **Harvest-Now-Decrypt-Later (HNDL)** threat is real: adversaries with access to network traffic may store encrypted sessions today and decrypt them once a cryptographically-relevant quantum computer is available. NIST standardized post-quantum algorithms in 2024; migration timelines for long-lived secrets are **now**.
 
-This platform provides a production-ready hybrid cryptographic foundation that organizations can deploy, integrate, or license immediately.
+This platform provides a hybrid cryptographic foundation for controlled evaluation and staged production hardening. Primitive usage is aligned with the FIPS 203/204 algorithm specifications; this repository is not a FIPS 140-3 validated module.
 
 ---
 
@@ -27,16 +27,18 @@ This platform provides a production-ready hybrid cryptographic foundation that o
 ```bash
 git clone https://github.com/tato10861-code/hybrid-pqc-platform.git
 cd hybrid-pqc-platform
+cp .env.example .env
+# Set PQC_MASTER_KEK_HEX and PROVISIONING_SECRET in .env before starting.
 docker-compose up --build
 ```
 
 | Service | URL | Description |
 |---------|-----|-------------|
-| Web Dashboard | http://localhost:3000 | Admin dashboard — keys, audit log, telemetry |
-| API Gateway | http://localhost:8000/docs | FastAPI Swagger UI |
-| Reverse Proxy | http://localhost:8080 | nginx (PQC-tuned) |
+| Web Dashboard | http://localhost:8080 | Admin dashboard — keys, audit log, telemetry |
+| API Gateway | http://localhost:8080/docs | FastAPI Swagger UI through the reverse proxy |
+| Internal services | private Docker network | Not exposed directly to the host |
 
-**Demo API key:** `pqc_live_demo_key_readonly_1234` (tenant `tenant_demo`, read-only)
+**Development demo API key:** `pqc_live_demo_key_readonly_1234` (tenant `tenant_demo`, read-only). Replace it and use durable secret storage before any non-local deployment.
 
 ---
 
@@ -68,7 +70,7 @@ Shared Secret = HKDF-SHA256(
 )
 ```
 
-Follows IETF `draft-ounsworth-cfrg-kem-combiners`. Security holds if **either** algorithm remains unbroken.
+The repository defines a versioned internal hybrid construction. It should not be described as an IETF-compliant combiner until the documented ciphertext-binding wire format and cross-language vectors are finalized and verified.
 
 ### Digital Signatures: Ed25519 + ML-DSA-65
 
@@ -145,7 +147,7 @@ python tests/benchmarks/benchmark_handshake.py
 | Encryption != Authorization | Separate layers, no shared state |
 | Private keys never in API responses | `kmsRedactedView()` strips all private fields |
 | API keys hashed, never stored raw | SHA-256 before any persistence or logging |
-| Immutable audit log | Append-only, all security events captured |
+| Audit trail | Append-only demo trail; production requires durable central storage |
 | PQC size constraints respected | nginx buffers, payload limits all configured |
 
 **Full security model:** [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md)
