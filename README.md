@@ -7,6 +7,10 @@ NIST FIPS 203 (ML-KEM-768) + FIPS 204 (ML-DSA-65) over classical X25519 / Ed2551
 [![NIST FIPS 203](https://img.shields.io/badge/NIST-FIPS%20203-green)](https://csrc.nist.gov/pubs/fips/203/final)
 [![NIST FIPS 204](https://img.shields.io/badge/NIST-FIPS%20204-green)](https://csrc.nist.gov/pubs/fips/204/final)
 [![Security Level](https://img.shields.io/badge/Security%20Level-3-orange)](docs/SECURITY_MODEL.md)
+[![CI](https://github.com/tato10861-code/hybrid-pqc-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/tato10861-code/hybrid-pqc-platform/actions/workflows/ci.yml)
+[![Release](https://github.com/tato10861-code/hybrid-pqc-platform/actions/workflows/release.yml/badge.svg)](https://github.com/tato10861-code/hybrid-pqc-platform/actions/workflows/release.yml)
+[![Deployments](https://img.shields.io/github/deployments/tato10861-code/hybrid-pqc-platform/production?label=production&logo=vercel)](https://hybrid-pqc-platform.vercel.app)
+[![Docker](https://img.shields.io/badge/ghcr.io-web--dashboard-blue?logo=docker)](https://github.com/tato10861-code/hybrid-pqc-platform/pkgs/container/hybrid-pqc-platform%2Fweb-dashboard)
 
 ---
 
