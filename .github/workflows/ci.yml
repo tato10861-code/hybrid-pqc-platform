@@ -196,6 +196,8 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Validate docker-compose config
+        env:
+          PQC_MASTER_KEK_HEX: "0000000000000000000000000000000000000000000000000000000000000000"
         run: docker compose config --quiet
 
   # ─────────────────────────────────────────────
