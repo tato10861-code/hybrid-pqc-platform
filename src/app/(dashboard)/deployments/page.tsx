@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 const REFRESH_INTERVAL = 30; // seconds
 
@@ -34,7 +34,6 @@ function stateColor(state: string) {
     case "ERROR": return "#ef4444";
     case "BUILDING": return "#f59e0b";
     case "QUEUED": return "#0ea5e9";
-    case "CANCELED": return "#64748b";
     default: return "#64748b";
   }
 }
@@ -56,8 +55,7 @@ function relativeTime(ms: number) {
 
 function buildDuration(created: number, ready: number | null) {
   if (!ready) return null;
-  const ms = ready - created;
-  const s = Math.floor(ms / 1000);
+  const s = Math.floor((ready - created) / 1000);
   if (s < 60) return `${s}s`;
   return `${Math.floor(s / 60)}m ${s % 60}s`;
 }
@@ -75,8 +73,12 @@ function StatCard({ label, value, color = "#3b82f6", sub }: { label: string; val
 export default function DeploymentsPage() {
   const [data, setData] = useState<DeploymentData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [countdown, setCountdown] = useState(REFRESH_INTERVAL);
-  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [tick, setTick] = useState(0);
+
+  // Countdown derived from tick — no setState inside setState
+  const remaining = tick % REFRESH_INTERVAL;
+  const countdown = remaining === 0 ? REFRESH_INTERVAL : REFRESH_INTERVAL - remaining;
+  const pct = ((REFRESH_INTERVAL - countdown) / REFRESH_INTERVAL) * 100;
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -85,34 +87,36 @@ export default function DeploymentsPage() {
       const json = await res.json();
       setData(json);
     } catch {
-      setData({ deployments: [], total: 0, stats: { production: 0, preview: 0, ready: 0, error: 0 }, latest: null, fetched_at: new Date().toISOString(), error: "Network error" });
+      setData({
+        deployments: [],
+        total: 0,
+        stats: { production: 0, preview: 0, ready: 0, error: 0 },
+        latest: null,
+        fetched_at: new Date().toISOString(),
+        error: "Network error",
+      });
     } finally {
       setLoading(false);
-      setCountdown(REFRESH_INTERVAL);
     }
   }, []);
 
+  // Initial fetch
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-  // Countdown timer + auto-refresh
+  // Increment tick every second
   useEffect(() => {
-    countdownRef.current = setInterval(() => {
-      setCountdown((c) => {
-        if (c <= 1) {
-          fetchData();
-          return REFRESH_INTERVAL;
-        }
-        return c - 1;
-      });
-    }, 1000);
-    return () => {
-      if (countdownRef.current) clearInterval(countdownRef.current);
-    };
-  }, [fetchData]);
+    const timer = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
-  const pct = ((REFRESH_INTERVAL - countdown) / REFRESH_INTERVAL) * 100;
+  // Auto-refresh every REFRESH_INTERVAL ticks
+  useEffect(() => {
+    if (tick > 0 && tick % REFRESH_INTERVAL === 0) {
+      fetchData();
+    }
+  }, [tick, fetchData]);
 
   return (
     <div>
@@ -136,7 +140,6 @@ export default function DeploymentsPage() {
           </button>
 
           <div style={{ background: "#0c1526", border: "1px solid #1a2d4a", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 10, minWidth: 140 }}>
-            {/* Circular progress */}
             <svg width="22" height="22" style={{ flexShrink: 0, transform: "rotate(-90deg)" }}>
               <circle cx="11" cy="11" r="9" fill="none" stroke="#1a2d4a" strokeWidth="2.5" />
               <circle
@@ -161,7 +164,7 @@ export default function DeploymentsPage() {
       {data?.error && (
         <div style={{ background: "#1a0a0a", border: "1px solid #ef444440", borderRadius: 10, padding: "14px 18px", marginBottom: 24, color: "#ef4444", fontSize: 13 }}>
           ⚠ {data.error === "VERCEL_TOKEN or VERCEL_PROJECT_ID not configured"
-            ? "Vercel API not configured. Set VERCEL_TOKEN and VERCEL_PROJECT_ID environment variables to see live deployment data."
+            ? "Vercel API not configured. Set VERCEL_TOKEN and VERCEL_PROJECT_ID in Vercel → Settings → Environment Variables."
             : data.error}
         </div>
       )}
@@ -175,7 +178,7 @@ export default function DeploymentsPage() {
         <StatCard label="Errors" value={data?.stats.error ?? 0} color={data?.stats.error ? "#ef4444" : "#22c55e"} sub="Failed builds" />
       </div>
 
-      {/* Latest deployment highlight */}
+      {/* Latest deployment */}
       {data?.latest && (
         <div style={{ background: "#0c1526", border: "1px solid #22c55e30", borderRadius: 16, padding: "20px 24px", marginBottom: 24 }}>
           <div style={{ fontSize: 12, color: "#64748b", marginBottom: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>Latest Deployment</div>
@@ -189,9 +192,7 @@ export default function DeploymentsPage() {
                   {data.latest.target.toUpperCase()}
                 </span>
                 {data.latest.meta.githubCommitRef && (
-                  <span style={{ color: "#64748b", fontSize: 12, fontFamily: "monospace" }}>
-                    {data.latest.meta.githubCommitRef}
-                  </span>
+                  <span style={{ color: "#64748b", fontSize: 12, fontFamily: "monospace" }}>{data.latest.meta.githubCommitRef}</span>
                 )}
               </div>
               {data.latest.meta.githubCommitMessage && (
@@ -200,16 +201,12 @@ export default function DeploymentsPage() {
                 </div>
               )}
               {data.latest.meta.githubCommitSha && (
-                <div style={{ fontSize: 12, color: "#475569", fontFamily: "monospace" }}>
-                  {data.latest.meta.githubCommitSha}
-                </div>
+                <div style={{ fontSize: 12, color: "#475569", fontFamily: "monospace" }}>{data.latest.meta.githubCommitSha}</div>
               )}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
               {data.latest.url && (
-                <a href={data.latest.url} target="_blank" rel="noreferrer" style={{ color: "#3b82f6", fontSize: 13, textDecoration: "none", fontWeight: 600 }}>
-                  Open ↗
-                </a>
+                <a href={data.latest.url} target="_blank" rel="noreferrer" style={{ color: "#3b82f6", fontSize: 13, textDecoration: "none", fontWeight: 600 }}>Open ↗</a>
               )}
               <div style={{ fontSize: 12, color: "#64748b" }}>{relativeTime(data.latest.created)}</div>
               {buildDuration(data.latest.created, data.latest.ready) && (
@@ -225,9 +222,7 @@ export default function DeploymentsPage() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, letterSpacing: "-0.01em" }}>Recent Deployments</h2>
           {data?.fetched_at && (
-            <div style={{ fontSize: 11, color: "#475569" }}>
-              Updated {new Date(data.fetched_at).toLocaleTimeString()}
-            </div>
+            <div style={{ fontSize: 11, color: "#475569" }}>Updated {new Date(data.fetched_at).toLocaleTimeString()}</div>
           )}
         </div>
 
@@ -240,12 +235,8 @@ export default function DeploymentsPage() {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {data.deployments.map((d) => (
-              <div
-                key={d.uid}
-                style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: "#080f20", borderRadius: 10, border: "1px solid #1a2d4a", flexWrap: "wrap", gap: 8 }}
-              >
+              <div key={d.uid} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: "#080f20", borderRadius: 10, border: "1px solid #1a2d4a", flexWrap: "wrap", gap: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-                  {/* State dot */}
                   <span style={{ width: 8, height: 8, background: stateColor(d.state), borderRadius: "50%", flexShrink: 0, boxShadow: d.state === "READY" ? `0 0 6px ${stateColor(d.state)}80` : undefined }} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -266,7 +257,6 @@ export default function DeploymentsPage() {
                     )}
                   </div>
                 </div>
-
                 <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
                   {buildDuration(d.created, d.ready) && (
                     <span style={{ fontSize: 11, color: "#475569" }}>{buildDuration(d.created, d.ready)}</span>
