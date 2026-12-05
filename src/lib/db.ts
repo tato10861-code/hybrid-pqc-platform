@@ -25,6 +25,15 @@ export async function dbReady(): Promise<typeof sql> {
         metadata JSONB NOT NULL DEFAULT '{}'::jsonb
       )`;
       await sql!`CREATE INDEX IF NOT EXISTS pqc_keys_tenant_idx ON pqc_keys (tenant_id, created_at DESC)`;
+      await sql!`CREATE TABLE IF NOT EXISTS pqc_tenants (
+        tenant_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        api_key_hash TEXT NOT NULL UNIQUE,
+        plan TEXT NOT NULL DEFAULT 'starter',
+        created_at TIMESTAMPTZ NOT NULL,
+        rate_limit_rpm INTEGER NOT NULL DEFAULT 100
+      )`;
+      await sql!`CREATE INDEX IF NOT EXISTS pqc_tenants_created_idx ON pqc_tenants (created_at DESC)`;
       await sql!`CREATE TABLE IF NOT EXISTS pqc_audit_log (
         event_id TEXT PRIMARY KEY,
         tenant_id TEXT NOT NULL,

@@ -35,7 +35,7 @@ export function withAuth(
       );
     }
 
-    const tenant = tenantFromApiKey(apiKey);
+    const tenant = await tenantFromApiKey(apiKey);
     if (!tenant) {
       auditLog({
         tenant_id: "unknown",
