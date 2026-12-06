@@ -30,7 +30,8 @@ export type HybridCiphertext = {
   mlKemCt: Uint8Array;              // 1088 bytes
 };
 
-const LABEL = new TextEncoder().encode("hybrid-kem-v1");
+export const HYBRID_KEM_COMBINER_LABEL = "hybrid-kem-v1";
+const LABEL = new TextEncoder().encode(HYBRID_KEM_COMBINER_LABEL);
 
 export const KEM_PUBLIC_KEY_BYTES = 32 + 1184;   // x25519 pub + ML-KEM-768 public key
 export const KEM_PRIVATE_KEY_BYTES = 32 + 2400;  // x25519 priv + ML-KEM-768 secret key
@@ -43,12 +44,24 @@ function requireLength(buf: Uint8Array, expected: number, what: string): Uint8Ar
   return buf;
 }
 
-function combineSharedSecrets(
+/**
+ * Deterministic KEM combiner contract shared with the reference Python engine.
+ *
+ * The shared secrets are the HKDF input key material. Both recipient public
+ * keys are context-bound in HKDF info, followed by the versioned label. Keep
+ * this ordering stable; a construction change requires a new label/version.
+ */
+export function combineHybridKemSharedSecrets(
   ssX25519: Uint8Array,
   ssMlKem: Uint8Array,
   ekX25519: Uint8Array,   // recipient's x25519 public key
   ekMlKem: Uint8Array,    // recipient's ML-KEM public key
 ): Uint8Array {
+  requireLength(ssX25519, 32, "X25519 shared secret");
+  requireLength(ssMlKem, 32, "ML-KEM shared secret");
+  requireLength(ekX25519, 32, "X25519 recipient public key");
+  requireLength(ekMlKem, 1184, "ML-KEM recipient public key");
+
   const ikm = new Uint8Array(ssX25519.length + ssMlKem.length);
   ikm.set(ssX25519);
   ikm.set(ssMlKem, ssX25519.length);
@@ -82,7 +95,7 @@ export function hybridKemEncapsulate(recipientPub: HybridKEMPublicKey): {
 
   const { cipherText: mlKemCt, sharedSecret: ssMlKem } = ml_kem768.encapsulate(recipientPub.mlKem);
 
-  const sharedSecret = combineSharedSecrets(
+  const sharedSecret = combineHybridKemSharedSecrets(
     ssX25519, ssMlKem,
     recipientPub.x25519, recipientPub.mlKem
   );
@@ -105,7 +118,7 @@ export function hybridKemDecapsulate(
   );
   const ssMlKem = ml_kem768.decapsulate(ciphertext.mlKemCt, recipientSk.mlKem);
 
-  return combineSharedSecrets(
+  return combineHybridKemSharedSecrets(
     ssX25519, ssMlKem,
     recipientPub.x25519, recipientPub.mlKem
   );

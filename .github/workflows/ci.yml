@@ -58,6 +58,41 @@ jobs:
           retention-days: 7
 
   # ─────────────────────────────────────────────
+  # 1b. Cross-language KEM combiner compatibility
+  # ─────────────────────────────────────────────
+  combiner-compatibility:
+    name: Cross-language KEM Combiner Vector
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci --frozen-lockfile
+
+      - name: Verify TypeScript combiner vector
+        run: node --experimental-strip-types --test tests/web/hybrid-kem-combiner.test.ts
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install Python combiner dependency
+        run: pip install --quiet -r reference/api-gateway/requirements.txt
+
+      - name: Verify Python combiner vector
+        run: pytest tests/unit/test_hybrid_kem_combiner.py -q
+
+  # ─────────────────────────────────────────────
   # 2. Security audit
   # ─────────────────────────────────────────────
   security-audit:

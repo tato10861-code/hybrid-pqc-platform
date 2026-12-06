@@ -49,6 +49,36 @@ KEM_ALGORITHM = "ML-KEM-768"       # NIST FIPS 203, security level 3
 SIG_ALGORITHM = "ML-DSA-65"        # NIST FIPS 204, security level 3
 HYBRID_KEM_SUITE = f"X25519+{KEM_ALGORITHM}"
 HYBRID_SIG_SUITE = f"Ed25519+{SIG_ALGORITHM}"
+HYBRID_KEM_COMBINER_LABEL = b"hybrid-kem-v1"
+
+
+def combine_hybrid_kem_shared_secrets(
+    ss_x25519: bytes,
+    ss_mlkem: bytes,
+    ek_x25519: bytes,
+    ek_mlkem: bytes,
+) -> bytes:
+    """Combine the two KEM secrets using the cross-language v1 contract.
+
+    Contract: HKDF-SHA256 with IKM ``ss_x25519 || ss_mlkem`` and info
+    ``ek_x25519 || ek_mlkem || b"hybrid-kem-v1"``. This mirrors the
+    TypeScript implementation byte-for-byte and is intentionally independent
+    of liboqs so the compatibility vector can run in every CI job.
+    """
+    expected_lengths = ((ss_x25519, 32, "X25519 shared secret"),
+                        (ss_mlkem, 32, "ML-KEM shared secret"),
+                        (ek_x25519, 32, "X25519 recipient public key"),
+                        (ek_mlkem, 1184, "ML-KEM recipient public key"))
+    for value, expected, name in expected_lengths:
+        if len(value) != expected:
+            raise ValueError(f"Malformed {name}: expected {expected} bytes, got {len(value)}")
+
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
+        info=ek_x25519 + ek_mlkem + HYBRID_KEM_COMBINER_LABEL,
+    ).derive(ss_x25519 + ss_mlkem)
 
 
 @dataclass(frozen=True)
@@ -159,10 +189,13 @@ class HybridCryptoEngine:
         with oqs.KeyEncapsulation(self.kem_alg) as kem:
             pqc_ct, ss_pqc = kem.encap_secret(bundle.pqc_kem_public)
 
-        # Combine via HKDF-SHA256 (IETF draft-ounsworth-cfrg-kem-combiners)
-        combined = ss_classical + ss_pqc + ephem_pub + bundle.pqc_kem_public
-        hkdf = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"hybrid-kem-v1")
-        shared_secret = hkdf.derive(combined)
+        # Combine via the cross-language HKDF-SHA256 contract.
+        shared_secret = combine_hybrid_kem_shared_secrets(
+            ss_classical,
+            ss_pqc,
+            bundle.classical_kem_public,
+            bundle.pqc_kem_public,
+        )
 
         ciphertext = {"x25519_ephemeral_pub": ephem_pub, "pqc_kem_ct": pqc_ct}
         return shared_secret, ciphertext
@@ -181,9 +214,12 @@ class HybridCryptoEngine:
         with oqs.KeyEncapsulation(self.kem_alg, secret_key=private_material["pqc_kem_priv"]) as kem:
             ss_pqc = kem.decap_secret(pqc_ct)
 
-        combined = ss_classical + ss_pqc + ephem_pub + bundle.pqc_kem_public
-        hkdf = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"hybrid-kem-v1")
-        return hkdf.derive(combined)
+        return combine_hybrid_kem_shared_secrets(
+            ss_classical,
+            ss_pqc,
+            bundle.classical_kem_public,
+            bundle.pqc_kem_public,
+        )
 
     # ------------------------------------------------------------------
     # Hybrid Signatures — Sign / Verify

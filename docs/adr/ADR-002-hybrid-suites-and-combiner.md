@@ -43,3 +43,13 @@ pure classical deployments carry quantum risk.
 - Security holds if **either** algorithm remains unbroken.
 - The `info` label `"hybrid-kem-v1"` is a domain-separation constant; any
   construction change must bump the label and the envelope version byte.
+
+## Interoperability Contract
+
+The byte-level contract is implemented by
+`combineHybridKemSharedSecrets()` in TypeScript and
+`combine_hybrid_kem_shared_secrets()` in the Python reference engine. The
+deterministic vector in
+[`test-vectors/hybrid-kem-combiner-v1.json`](../../test-vectors/hybrid-kem-combiner-v1.json)
+is executed in both languages on every CI run. This prevents silent drift in
+IKM ordering, public-key context binding, label versioning, or output length.
