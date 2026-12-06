@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 
 const REFRESH_INTERVAL = 30; // seconds
 import { API_KEY } from "@/lib/client-api";
+import { useI18n } from "@/i18n/provider";
 
 type Deployment = {
   uid: string;
@@ -44,15 +45,17 @@ function targetColor(target: string) {
   return target === "production" ? "#f59e0b" : "#0ea5e9";
 }
 
-function relativeTime(ms: number) {
+type AgoCopy = { s: (n: number) => string; m: (n: number) => string; h: (n: number) => string; d: (n: number) => string };
+
+function relativeTime(ms: number, ago: AgoCopy) {
   const diff = Date.now() - ms;
   const s = Math.floor(diff / 1000);
-  if (s < 60) return `${s}s ago`;
+  if (s < 60) return ago.s(s);
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return ago.m(m);
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
+  if (h < 24) return ago.h(h);
+  return ago.d(Math.floor(h / 24));
 }
 
 function buildDuration(created: number, ready: number | null) {
@@ -74,6 +77,7 @@ function StatCard({ label, value, color = "#3b82f6", sub }: { label: string; val
 }
 
 export default function DeploymentsPage() {
+  const { locale, t } = useI18n();
   const [data, setData] = useState<DeploymentData | null>(null);
   const [loading, setLoading] = useState(true);
   const [countdown, setCountdown] = useState(REFRESH_INTERVAL);
@@ -86,12 +90,12 @@ export default function DeploymentsPage() {
       const json = await res.json();
       setData(json);
     } catch {
-      setData({ deployments: [], total: 0, stats: { production: 0, preview: 0, ready: 0, error: 0 }, latest: null, fetched_at: new Date().toISOString(), error: "Network error" });
+      setData({ deployments: [], total: 0, stats: { production: 0, preview: 0, ready: 0, error: 0 }, latest: null, fetched_at: new Date().toISOString(), error: t.deployments.networkError });
     } finally {
       setLoading(false);
       setCountdown(REFRESH_INTERVAL);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     // Initial synchronization with the external deployment API.
@@ -122,9 +126,9 @@ export default function DeploymentsPage() {
       {/* Header */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 32, flexWrap: "wrap", gap: 16 }}>
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: 0, marginBottom: 6 }}>Deployments</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: 0, marginBottom: 6 }}>{t.deployments.title}</h1>
           <p style={{ color: "#64748b", margin: 0, fontSize: 14 }}>
-            Live Vercel deployment status · hybrid-pqc-platform
+            {t.deployments.subtitle}
           </p>
         </div>
 
@@ -135,7 +139,7 @@ export default function DeploymentsPage() {
             disabled={loading}
             style={{ background: "#0c1526", border: "1px solid #1a2d4a", color: "#94a3b8", fontSize: 13, padding: "8px 16px", borderRadius: 8, cursor: loading ? "not-allowed" : "pointer", fontWeight: 600, opacity: loading ? 0.5 : 1 }}
           >
-            {loading ? "Refreshing…" : "↻ Refresh"}
+            {loading ? t.deployments.refreshing : t.deployments.refresh}
           </button>
 
           <div style={{ background: "#0c1526", border: "1px solid #1a2d4a", borderRadius: 10, padding: "8px 14px", display: "flex", alignItems: "center", gap: 10, minWidth: 140 }}>
@@ -155,7 +159,7 @@ export default function DeploymentsPage() {
             </svg>
             <div>
               <div style={{ fontSize: 18, fontWeight: 700, color: "#e2e8f0", letterSpacing: "-0.02em", lineHeight: 1 }}>{countdown}s</div>
-              <div style={{ fontSize: 10, color: "#64748b", marginTop: 1 }}>next refresh</div>
+              <div style={{ fontSize: 10, color: "#64748b", marginTop: 1 }}>{t.deployments.nextRefresh}</div>
             </div>
           </div>
         </div>
@@ -164,24 +168,24 @@ export default function DeploymentsPage() {
       {data?.error && (
         <div style={{ background: "#1a0a0a", border: "1px solid #ef444440", borderRadius: 10, padding: "14px 18px", marginBottom: 24, color: "#ef4444", fontSize: 13 }}>
           ⚠ {data.error === "VERCEL_TOKEN or VERCEL_PROJECT_ID not configured"
-            ? "Vercel API not configured. Set VERCEL_TOKEN and VERCEL_PROJECT_ID environment variables to see live deployment data."
+            ? t.deployments.notConfigured
             : data.error}
         </div>
       )}
 
       {/* Stats */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 16, marginBottom: 32 }}>
-        <StatCard label="Total" value={data?.total ?? 0} color="#3b82f6" sub="All deployments" />
-        <StatCard label="Production" value={data?.stats.production ?? 0} color="#f59e0b" sub="Live releases" />
-        <StatCard label="Preview" value={data?.stats.preview ?? 0} color="#0ea5e9" sub="PR / branch" />
-        <StatCard label="Ready" value={data?.stats.ready ?? 0} color="#22c55e" sub="Successful" />
-        <StatCard label="Errors" value={data?.stats.error ?? 0} color={data?.stats.error ? "#ef4444" : "#22c55e"} sub="Failed builds" />
+        <StatCard label={t.deployments.stats.total} value={data?.total ?? 0} color="#3b82f6" sub={t.deployments.stats.totalSub} />
+        <StatCard label={t.deployments.stats.production} value={data?.stats?.production ?? 0} color="#f59e0b" sub={t.deployments.stats.productionSub} />
+        <StatCard label={t.deployments.stats.preview} value={data?.stats?.preview ?? 0} color="#0ea5e9" sub={t.deployments.stats.previewSub} />
+        <StatCard label={t.deployments.stats.ready} value={data?.stats?.ready ?? 0} color="#22c55e" sub={t.deployments.stats.readySub} />
+        <StatCard label={t.deployments.stats.errors} value={data?.stats?.error ?? 0} color={data?.stats?.error ? "#ef4444" : "#22c55e"} sub={t.deployments.stats.errorsSub} />
       </div>
 
       {/* Latest deployment highlight */}
       {data?.latest && (
         <div style={{ background: "#0c1526", border: "1px solid #22c55e30", borderRadius: 16, padding: "20px 24px", marginBottom: 24 }}>
-          <div style={{ fontSize: 12, color: "#64748b", marginBottom: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>Latest Deployment</div>
+          <div style={{ fontSize: 12, color: "#64748b", marginBottom: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>{t.deployments.latest}</div>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -211,12 +215,12 @@ export default function DeploymentsPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
               {data.latest.url && (
                 <a href={data.latest.url} target="_blank" rel="noreferrer" style={{ color: "#3b82f6", fontSize: 13, textDecoration: "none", fontWeight: 600 }}>
-                  Open ↗
+                  {t.deployments.open}
                 </a>
               )}
-              <div style={{ fontSize: 12, color: "#64748b" }}>{relativeTime(data.latest.created)}</div>
+              <div style={{ fontSize: 12, color: "#64748b" }}>{relativeTime(data.latest.created, t.deployments.ago)}</div>
               {buildDuration(data.latest.created, data.latest.ready) && (
-                <div style={{ fontSize: 12, color: "#64748b" }}>Built in {buildDuration(data.latest.created, data.latest.ready)}</div>
+                <div style={{ fontSize: 12, color: "#64748b" }}>{t.deployments.builtIn(buildDuration(data.latest.created, data.latest.ready) ?? "")}</div>
               )}
             </div>
           </div>
@@ -226,23 +230,23 @@ export default function DeploymentsPage() {
       {/* Deployment list */}
       <div style={{ background: "#0c1526", border: "1px solid #1a2d4a", borderRadius: 16, padding: "24px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, letterSpacing: "-0.01em" }}>Recent Deployments</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, letterSpacing: "-0.01em" }}>{t.deployments.recent}</h2>
           {data?.fetched_at && (
             <div style={{ fontSize: 11, color: "#475569" }}>
-              Updated {new Date(data.fetched_at).toLocaleTimeString()}
+              {t.deployments.updated(new Date(data.fetched_at).toLocaleTimeString(locale))}
             </div>
           )}
         </div>
 
-        {loading && !data?.deployments.length ? (
-          <div style={{ textAlign: "center", color: "#64748b", padding: "32px 0", fontSize: 14 }}>Loading deployments…</div>
-        ) : !data?.deployments.length ? (
+        {loading && !data?.deployments?.length ? (
+          <div style={{ textAlign: "center", color: "#64748b", padding: "32px 0", fontSize: 14 }}>{t.deployments.loading}</div>
+        ) : !data?.deployments?.length ? (
           <div style={{ textAlign: "center", color: "#64748b", padding: "32px 0", fontSize: 14 }}>
-            {data?.error ? "Could not load deployments." : "No deployments found."}
+            {data?.error ? t.deployments.couldNotLoad : t.deployments.none}
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {data.deployments.map((d) => (
+            {data.deployments?.map((d) => (
               <div
                 key={d.uid}
                 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: "#080f20", borderRadius: 10, border: "1px solid #1a2d4a", flexWrap: "wrap", gap: 8 }}
@@ -274,7 +278,7 @@ export default function DeploymentsPage() {
                   {buildDuration(d.created, d.ready) && (
                     <span style={{ fontSize: 11, color: "#475569" }}>{buildDuration(d.created, d.ready)}</span>
                   )}
-                  <span style={{ fontSize: 12, color: "#64748b" }}>{relativeTime(d.created)}</span>
+                  <span style={{ fontSize: 12, color: "#64748b" }}>{relativeTime(d.created, t.deployments.ago)}</span>
                   {d.url && (
                     <a href={d.url} target="_blank" rel="noreferrer" style={{ color: "#3b82f6", fontSize: 12, textDecoration: "none", fontWeight: 600 }}>↗</a>
                   )}

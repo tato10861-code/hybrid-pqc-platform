@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 
 import { API_KEY } from "@/lib/client-api";
+import { useI18n } from "@/i18n/provider";
 
 type AuditEntry = {
   event_id: string;
@@ -29,6 +30,7 @@ const ACTION_ICONS: Record<string, string> = {
 };
 
 export default function AuditPage() {
+  const { locale, t } = useI18n();
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -48,9 +50,9 @@ export default function AuditPage() {
   return (
     <div>
       <div style={{ marginBottom: 32 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 8px" }}>Security Audit Log</h1>
+        <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 8px" }}>{t.audit.title}</h1>
         <p style={{ color: "#64748b", margin: 0, fontSize: 14 }}>
-          Immutable audit trail — {total} events. No secrets or key material are ever recorded.
+          {t.audit.subtitle(total)}
         </p>
       </div>
 
@@ -60,7 +62,7 @@ export default function AuditPage() {
           onChange={(e) => setActionFilter(e.target.value)}
           style={{ background: "#0c1526", border: "1px solid #1a2d4a", color: "#e2e8f0", padding: "8px 14px", borderRadius: 8, fontSize: 13 }}
         >
-          <option value="">All actions</option>
+          <option value="">{t.audit.allActions}</option>
           <option value="key.create">key.create</option>
           <option value="key.rotate">key.rotate</option>
           <option value="key.revoke">key.revoke</option>
@@ -71,16 +73,16 @@ export default function AuditPage() {
           <option value="auth.failure">auth.failure</option>
         </select>
         <div style={{ fontSize: 13, color: "#64748b" }}>
-          {entries.length} of {total} events
+          {t.audit.showing(entries.length, total)}
         </div>
       </div>
 
       {loading ? (
-        <div style={{ textAlign: "center", color: "#64748b", padding: "48px 0" }}>Loading audit log…</div>
+        <div style={{ textAlign: "center", color: "#64748b", padding: "48px 0" }}>{t.audit.loading}</div>
       ) : entries.length === 0 ? (
         <div style={{ textAlign: "center", padding: "64px 0", background: "#0c1526", border: "1px solid #1a2d4a", borderRadius: 16 }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>🔍</div>
-          <div style={{ color: "#94a3b8", fontSize: 16 }}>No audit events yet</div>
+          <div style={{ color: "#94a3b8", fontSize: 16 }}>{t.audit.empty}</div>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -100,7 +102,7 @@ export default function AuditPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                   <span style={{ fontFamily: "monospace", fontSize: 13, color: "#0ea5e9", fontWeight: 600 }}>{e.action}</span>
                   <span style={{ background: e.outcome === "success" ? "#22c55e18" : "#ef444418", color: e.outcome === "success" ? "#22c55e" : "#ef4444", border: `1px solid ${e.outcome === "success" ? "#22c55e40" : "#ef444440"}`, fontSize: 11, padding: "2px 8px", borderRadius: 4, fontWeight: 600 }}>
-                    {e.outcome.toUpperCase()}
+                    {t.audit.outcomes[e.outcome]}
                   </span>
                 </div>
                 {e.resource_id && (
@@ -113,8 +115,8 @@ export default function AuditPage() {
                 )}
               </div>
               <div style={{ textAlign: "right", flexShrink: 0 }}>
-                <div style={{ fontSize: 12, color: "#94a3b8" }}>{new Date(e.timestamp).toLocaleTimeString()}</div>
-                <div style={{ fontSize: 11, color: "#64748b" }}>{new Date(e.timestamp).toLocaleDateString()}</div>
+                <div style={{ fontSize: 12, color: "#94a3b8" }}>{new Date(e.timestamp).toLocaleTimeString(locale)}</div>
+                <div style={{ fontSize: 11, color: "#64748b" }}>{new Date(e.timestamp).toLocaleDateString(locale)}</div>
               </div>
             </div>
           ))}

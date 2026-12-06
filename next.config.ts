@@ -19,6 +19,13 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    const moved = ["keys", "crypto", "audit", "deployments", "telemetry", "policies"];
+    return moved.flatMap((page) => [
+      { source: `/${page}`, destination: `/dashboard/${page}`, permanent: true },
+      { source: `/ar/${page}`, destination: `/ar/dashboard/${page}`, permanent: true },
+    ]);
+  },
   async headers() {
     return [
       {
