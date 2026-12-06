@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { tenantCreate } from "@/lib/tenancy";
+import { withAuth } from "@/lib/api-auth";
 import { auditLog } from "@/lib/audit";
 
 const CreateTenantSchema = z.object({
@@ -52,3 +53,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+export const GET = withAuth(async (_req, { tenant }) =>
+  NextResponse.json({
+    tenant_id: tenant.tenant_id,
+    name: tenant.name,
+    plan: tenant.plan,
+    read_only: tenant.read_only,
+    rate_limit_rpm: tenant.rate_limit_rpm,
+  })
+);
