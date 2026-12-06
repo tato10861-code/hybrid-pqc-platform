@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Hybrid PQC Enterprise Platform Contributors
+Copyright (c) 2026 tato10861-code
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
