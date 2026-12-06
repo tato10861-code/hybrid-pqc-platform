@@ -29,9 +29,9 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const { policy, created } = policyUpsert(tenant.tenant_id, parsed.data);
+    const { policy, created } = await policyUpsert(tenant.tenant_id, parsed.data);
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       api_key: apiKey,
       action: created ? "policy.create" : "policy.update",

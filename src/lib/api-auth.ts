@@ -45,7 +45,7 @@ export function withAuth(
 
     const tenant = await tenantFromApiKey(apiKey);
     if (!tenant) {
-      auditLog({
+      await auditLog({
         tenant_id: "unknown",
         actor_id: null,
         action: "auth.failure",
@@ -62,7 +62,7 @@ export function withAuth(
     }
 
     if (!tenantCheckRateLimit(tenant.tenant_id, tenant.rate_limit_rpm)) {
-      auditLog({
+      await auditLog({
         tenant_id: tenant.tenant_id,
         api_key: apiKey,
         action: "rate_limit.exceeded",

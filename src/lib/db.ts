@@ -47,10 +47,29 @@ export async function dbReady(): Promise<typeof sql> {
         details JSONB NOT NULL DEFAULT '{}'::jsonb
       )`;
       await sql!`CREATE INDEX IF NOT EXISTS pqc_audit_tenant_idx ON pqc_audit_log (tenant_id, timestamp DESC)`;
+      await sql!`CREATE TABLE IF NOT EXISTS pqc_policies (
+        tenant_id TEXT PRIMARY KEY,
+        policy_id TEXT NOT NULL UNIQUE,
+        kem_suite TEXT NOT NULL,
+        sig_suite TEXT NOT NULL,
+        allow_classical_fallback BOOLEAN NOT NULL DEFAULT FALSE,
+        rotation_interval_days INTEGER NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL
+      )`;
       initialized = true;
       initializing = null;
     })();
     await initializing;
   }
   return sql;
+}
+
+// Route-facing accessor. Returns null only for local development without DATABASE_URL,
+// where the stores fall back to process memory. Production fails closed.
+export async function db(): Promise<typeof sql> {
+  const handle = await dbReady();
+  if (!handle && process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_URL is required in production");
+  }
+  return handle;
 }

@@ -1,10 +1,10 @@
 /**
- * Key Management Service — in-memory store with full state machine.
- * Production: swap to Neon PostgreSQL via DATABASE_URL.
+ * Key Management Service with a full state machine, backed by Neon PostgreSQL.
  * State machine: active → verify_only → revoked | retired
  */
 
 import { v4 as uuidv4 } from "uuid";
+import { db } from "@/lib/db";
 import { openSecret, sealSecret } from "@/lib/kms/envelope";
 import {
   hybridKemGenerateKeyPair,
@@ -42,15 +42,67 @@ export type CreateKeyOptions = {
   metadata?: Record<string, string>;
 };
 
-// In-memory store (replace with Neon in production)
-const store = new Map<string, KeyVersion>();
-const tenantKeys = new Map<string, Set<string>>(); // tenant_id → Set<key_id>
+// Process memory is used only when DATABASE_URL is unset in development (see db.ts).
+const memoryKeys = new Map<string, KeyVersion>();
 
 function envelopeAad(tenantId: string, keyId: string): string {
   return `${tenantId}:${keyId}`;
 }
 
-export function kmsCreateKey(opts: CreateKeyOptions): KeyVersion {
+const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
+
+function fromRow(r: Record<string, unknown>): KeyVersion {
+  return {
+    key_id: r.key_id as string,
+    tenant_id: r.tenant_id as string,
+    key_type: r.key_type as KeyType,
+    algo_suite: r.algo_suite as AlgoSuiteId,
+    state: r.state as KeyState,
+    public_key: r.public_key as string,
+    encrypted_private_key: r.encrypted_private_key as string,
+    created_at: iso(r.created_at) as string,
+    expires_at: iso(r.expires_at),
+    rotated_at: iso(r.rotated_at),
+    revoked_at: iso(r.revoked_at),
+    metadata: (r.metadata ?? {}) as Record<string, string>,
+  };
+}
+
+async function insertKey(kv: KeyVersion): Promise<void> {
+  const sql = await db();
+  if (!sql) {
+    memoryKeys.set(kv.key_id, kv);
+    return;
+  }
+  await sql`INSERT INTO pqc_keys (key_id, tenant_id, key_type, algo_suite, state, public_key,
+      encrypted_private_key, created_at, expires_at, rotated_at, revoked_at, metadata)
+    VALUES (${kv.key_id}, ${kv.tenant_id}, ${kv.key_type}, ${kv.algo_suite}, ${kv.state}, ${kv.public_key},
+      ${kv.encrypted_private_key}, ${kv.created_at}::timestamptz, ${kv.expires_at}::timestamptz,
+      ${kv.rotated_at}::timestamptz, ${kv.revoked_at}::timestamptz, ${JSON.stringify(kv.metadata)}::jsonb)`;
+}
+
+async function loadKey(keyId: string, tenantId: string): Promise<KeyVersion | null> {
+  const sql = await db();
+  if (!sql) {
+    const kv = memoryKeys.get(keyId);
+    return kv && kv.tenant_id === tenantId ? kv : null;
+  }
+  const rows = await sql`SELECT * FROM pqc_keys WHERE key_id = ${keyId} AND tenant_id = ${tenantId}`;
+  return rows[0] ? fromRow(rows[0]) : null;
+}
+
+async function saveKeyState(kv: KeyVersion): Promise<void> {
+  const sql = await db();
+  if (!sql) {
+    memoryKeys.set(kv.key_id, kv);
+    return;
+  }
+  await sql`UPDATE pqc_keys SET state = ${kv.state}, rotated_at = ${kv.rotated_at}::timestamptz,
+      revoked_at = ${kv.revoked_at}::timestamptz, metadata = ${JSON.stringify(kv.metadata)}::jsonb
+    WHERE key_id = ${kv.key_id} AND tenant_id = ${kv.tenant_id}`;
+}
+
+export async function kmsCreateKey(opts: CreateKeyOptions): Promise<KeyVersion> {
   const keyId = `key_${uuidv4().replace(/-/g, "")}`;
   const now = new Date();
   const expiresAt = opts.ttl_days
@@ -85,63 +137,59 @@ export function kmsCreateKey(opts: CreateKeyOptions): KeyVersion {
     metadata: opts.metadata ?? {},
   };
 
-  store.set(keyId, kv);
-  if (!tenantKeys.has(opts.tenant_id)) tenantKeys.set(opts.tenant_id, new Set());
-  tenantKeys.get(opts.tenant_id)!.add(keyId);
-
+  await insertKey(kv);
   return kv;
 }
 
-export function kmsGetKey(keyId: string, tenantId: string): KeyVersion | null {
-  const kv = store.get(keyId);
-  if (!kv || kv.tenant_id !== tenantId) return null;
-  return kv;
+export async function kmsGetKey(keyId: string, tenantId: string): Promise<KeyVersion | null> {
+  return loadKey(keyId, tenantId);
 }
 
-export function kmsGetPrivateKey(keyId: string, tenantId: string): string | null {
-  const kv = kmsGetKey(keyId, tenantId);
+export async function kmsGetPrivateKey(keyId: string, tenantId: string): Promise<string | null> {
+  const kv = await loadKey(keyId, tenantId);
   if (!kv) return null;
   if (kv.state === "revoked" || kv.state === "retired") return null;
   return openSecret(kv.encrypted_private_key, envelopeAad(tenantId, keyId));
 }
 
-export function kmsListKeys(tenantId: string): KeyVersion[] {
-  const ids = tenantKeys.get(tenantId) ?? new Set();
-  return Array.from(ids)
-    .map((id) => store.get(id)!)
-    .filter(Boolean)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+export async function kmsListKeys(tenantId: string): Promise<KeyVersion[]> {
+  const sql = await db();
+  if (!sql) {
+    return [...memoryKeys.values()]
+      .filter((k) => k.tenant_id === tenantId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+  const rows = await sql`SELECT * FROM pqc_keys WHERE tenant_id = ${tenantId} ORDER BY created_at DESC`;
+  return rows.map(fromRow);
 }
 
-export function kmsRotateKey(keyId: string, tenantId: string): {
+export async function kmsRotateKey(keyId: string, tenantId: string): Promise<{
   oldKey: KeyVersion;
   newKey: KeyVersion;
-} {
-  const old = kmsGetKey(keyId, tenantId);
+}> {
+  const old = await loadKey(keyId, tenantId);
   if (!old) throw new Error(`Key ${keyId} not found`);
   if (old.state !== "active") throw new Error("Only active keys can be rotated");
 
-  // Move old key to verify_only
-  const updated: KeyVersion = {
-    ...old,
-    state: "verify_only",
-    rotated_at: new Date().toISOString(),
-  };
-  store.set(keyId, updated);
-
-  // Create new active key with same parameters
-  const newKey = kmsCreateKey({
+  // Create the replacement before demoting the old key, so a failure cannot leave the tenant without an active key.
+  const newKey = await kmsCreateKey({
     tenant_id: tenantId,
     key_type: old.key_type,
     algo_suite: old.algo_suite,
     metadata: { ...old.metadata, rotated_from: keyId },
   });
 
-  return { oldKey: updated, newKey };
+  const oldKey: KeyVersion = {
+    ...old,
+    state: "verify_only",
+    rotated_at: new Date().toISOString(),
+  };
+  await saveKeyState(oldKey);
+  return { oldKey, newKey };
 }
 
-export function kmsRevokeKey(keyId: string, tenantId: string, reason: string): KeyVersion {
-  const kv = kmsGetKey(keyId, tenantId);
+export async function kmsRevokeKey(keyId: string, tenantId: string, reason: string): Promise<KeyVersion> {
+  const kv = await loadKey(keyId, tenantId);
   if (!kv) throw new Error(`Key ${keyId} not found`);
   if (kv.state === "revoked") throw new Error("Key already revoked");
 
@@ -151,14 +199,13 @@ export function kmsRevokeKey(keyId: string, tenantId: string, reason: string): K
     revoked_at: new Date().toISOString(),
     metadata: { ...kv.metadata, revocation_reason: reason },
   };
-  store.set(keyId, updated);
+  await saveKeyState(updated);
   return updated;
 }
 
-export function kmsGetActiveKey(tenantId: string, keyType: KeyType): KeyVersion | null {
-  return kmsListKeys(tenantId).find(
-    (k) => k.state === "active" && k.key_type === keyType
-  ) ?? null;
+export async function kmsGetActiveKey(tenantId: string, keyType: KeyType): Promise<KeyVersion | null> {
+  const keys = await kmsListKeys(tenantId);
+  return keys.find((k) => k.state === "active" && k.key_type === keyType) ?? null;
 }
 
 export function kmsKeyIsExpired(kv: KeyVersion): boolean {

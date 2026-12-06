@@ -1,10 +1,12 @@
 /**
  * Multi-tenant isolation guard.
  * Every API call is scoped to a tenant derived from the API key.
+ * Tenants are stored by SHA-256 of their API key; raw keys are never persisted.
  */
 
 import { createHash, randomBytes } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
+import { db } from "@/lib/db";
 
 export type Tenant = {
   tenant_id: string;
@@ -15,18 +17,6 @@ export type Tenant = {
   read_only: boolean;
 };
 
-// Keyed by SHA-256 of the API key: raw keys are never stored (production: Neon PostgreSQL)
-const tenantByKeyHash = new Map<string, Tenant>();
-const tenantById = new Map<string, Tenant>();
-
-function hashApiKey(apiKey: string): string {
-  return createHash("sha256").update(apiKey).digest("hex");
-}
-
-function generateApiKey(): string {
-  return `pqc_live_${randomBytes(16).toString("hex")}`;
-}
-
 const DEMO_API_KEY = "pqc_live_demo_key_readonly_1234";
 const DEMO: Tenant = {
   tenant_id: "tenant_demo",
@@ -36,10 +26,18 @@ const DEMO: Tenant = {
   rate_limit_rpm: 100,
   read_only: true,
 };
-tenantByKeyHash.set(hashApiKey(DEMO_API_KEY), DEMO);
-tenantById.set(DEMO.tenant_id, DEMO);
 
-export function tenantCreate(name: string): { tenant: Tenant; apiKey: string } {
+const memoryTenants = new Map<string, Tenant>();
+
+function hashApiKey(apiKey: string): string {
+  return createHash("sha256").update(apiKey).digest("hex");
+}
+
+function generateApiKey(): string {
+  return `pqc_live_${randomBytes(16).toString("hex")}`;
+}
+
+export async function tenantCreate(name: string): Promise<{ tenant: Tenant; apiKey: string }> {
   const apiKey = generateApiKey();
   const tenant: Tenant = {
     tenant_id: `tenant_${uuidv4().replace(/-/g, "").slice(0, 16)}`,
@@ -49,26 +47,39 @@ export function tenantCreate(name: string): { tenant: Tenant; apiKey: string } {
     rate_limit_rpm: 100,
     read_only: false,
   };
-  tenantByKeyHash.set(hashApiKey(apiKey), tenant);
-  tenantById.set(tenant.tenant_id, tenant);
+  const sql = await db();
+  if (!sql) {
+    memoryTenants.set(hashApiKey(apiKey), tenant);
+  } else {
+    await sql`INSERT INTO pqc_tenants (tenant_id, name, api_key_hash, plan, created_at, rate_limit_rpm)
+      VALUES (${tenant.tenant_id}, ${tenant.name}, ${hashApiKey(apiKey)}, ${tenant.plan},
+        ${tenant.created_at}::timestamptz, ${tenant.rate_limit_rpm})`;
+  }
   return { tenant, apiKey };
 }
 
-export function tenantFromApiKey(apiKey: string): Tenant | null {
-  return tenantByKeyHash.get(hashApiKey(apiKey)) ?? null;
+export async function tenantFromApiKey(apiKey: string): Promise<Tenant | null> {
+  const digest = hashApiKey(apiKey);
+  if (digest === hashApiKey(DEMO_API_KEY)) return DEMO;
+
+  const sql = await db();
+  if (!sql) return memoryTenants.get(digest) ?? null;
+
+  const rows = await sql`SELECT tenant_id, name, plan, created_at, rate_limit_rpm
+    FROM pqc_tenants WHERE api_key_hash = ${digest}`;
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    tenant_id: r.tenant_id as string,
+    name: r.name as string,
+    plan: r.plan as Tenant["plan"],
+    created_at: new Date(r.created_at as string).toISOString(),
+    rate_limit_rpm: Number(r.rate_limit_rpm),
+    read_only: false,
+  };
 }
 
-export function tenantFromId(tenantId: string): Tenant | null {
-  return tenantById.get(tenantId) ?? null;
-}
-
-export function tenantList(): Tenant[] {
-  return Array.from(tenantById.values()).sort(
-    (a, b) => b.created_at.localeCompare(a.created_at)
-  );
-}
-
-// Rate limiting (simple in-memory sliding window per tenant)
+// Rate limiting is per serverless instance (sliding window). A shared limiter needs Redis or a DB counter.
 const rateLimitCounters = new Map<string, { count: number; windowStart: number }>();
 
 export function tenantCheckRateLimit(tenantId: string, limitRpm: number): boolean {
