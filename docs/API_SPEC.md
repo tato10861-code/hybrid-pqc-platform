@@ -275,6 +275,28 @@ Lists active keys that are expired or older than the tenant policy's
 New keys created without an explicit `ttl_days` automatically inherit the
 tenant policy's `rotation_interval_days` as their TTL.
 
+#### `POST /api/v1/keys/rotation-sweep`
+
+Executes rotation for every due key (bounded at 25 per call). Zero-downtime
+per key: the replacement is activated before the old key is demoted to
+`verify_only`. Requires a writable tenant.
+
+**Response `200 OK`:**
+```json
+{
+  "due_total": 2,
+  "rotated_count": 2,
+  "failed_count": 0,
+  "truncated": false,
+  "rotated": [
+    { "old_key_id": "key_old...", "new_key": { "key_id": "key_new...", "state": "active" }, "reason": "rotation_policy" }
+  ],
+  "failed": []
+}
+```
+
+Every rotation is audited (`key.rotate`, `trigger: scheduled_sweep`).
+
 ---
 
 ### Health

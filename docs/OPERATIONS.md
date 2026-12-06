@@ -150,6 +150,27 @@ curl -s -X POST $BASE/api/v1/keys \
 A missing `PROVISIONING_SECRET` makes `POST /api/v1/tenants` return 403
 (FORBIDDEN) — this is by design: provisioning is impossible without it.
 
+### 6.1.2 Scheduled key rotation
+
+Rotation policy lives per tenant (`pqc_policies.rotation_interval_days`,
+default 90 via the policy API). Enforcement is a two-step design:
+
+1. `GET /api/v1/keys/rotation-due` — lists active keys that are expired or
+   older than the policy interval (read-only, safe for dashboards).
+2. `POST /api/v1/keys/rotation-sweep` — executes rotation for due keys
+   (bounded at 25 per call, audited as `key.rotate` with
+   `trigger: scheduled_sweep`), zero-downtime semantics per key.
+
+Schedule the sweep with any external cron/queue holding the tenant API key:
+
+```bash
+# crontab example — every hour, per tenant
+0 * * * * curl -s -X POST $BASE/api/v1/keys/rotation-sweep \
+  -H "x-api-key: $TENANT_KEY" >/dev/null
+```
+
+Read-only tenants receive 403 `READ_ONLY_TENANT` from the sweep, by design.
+
 ### 6.2 Deploy mechanics
 
 - `docker-compose up --build` with `.env` from `.env.example` (set
