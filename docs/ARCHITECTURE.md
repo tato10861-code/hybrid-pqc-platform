@@ -2,156 +2,225 @@
 
 ## Overview
 
-The platform provides **enterprise-grade post-quantum cryptography as a service**, combining NIST FIPS 203 (ML-KEM-768) and NIST FIPS 204 (ML-DSA-65) with classical X25519 and Ed25519 in a hybrid construction.
+The platform provides **post-quantum cryptography as a service**, combining
+NIST FIPS 203 (ML-KEM-768) and NIST FIPS 204 (ML-DSA-65) with classical
+X25519 and Ed25519 in a hybrid construction. It protects long-lived secrets
+against Harvest-Now-Decrypt-Later (HNDL) attacks: breaking the combined
+construction requires breaking **both** algorithm layers simultaneously.
 
-The hybrid approach is mandated by the **Harvest-Now-Decrypt-Later (HNDL)** threat: adversaries may record encrypted traffic today and decrypt it once a cryptographically-relevant quantum computer exists. The classical layer ensures compatibility and security against today's threats; the PQC layer ensures security against future quantum attacks. Breaking the combined construction requires breaking both simultaneously.
+**System of record:** the TypeScript stack (Next.js 16 + `src/lib`).
+The Python/FastAPI stack is a reference/interop implementation — see
+[ADR-001](adr/ADR-001-stack-unification.md).
+
+Decision records: [ADR-001](adr/ADR-001-stack-unification.md) (stack roles),
+[ADR-002](adr/ADR-002-hybrid-suites-and-combiner.md) (crypto suites),
+[ADR-003](adr/ADR-003-identity-and-key-material.md) (key material & KEK),
+[ADR-004](adr/ADR-004-audit-hash-chain.md) (audit chain).
 
 ---
 
-## Monorepo Layout
+## C4 Level 1 — System Context
+
+```
+                      ┌────────────────────────┐
+                      │   Tenant Operator      │
+                      │  (dashboard browser)   │
+                      └───────────┬────────────┘
+                                  │ HTTPS
+                                  ▼
+┌──────────────────────────────────────────────────────────────┐
+│                Hybrid PQC Platform (this repo)               │
+│  • multi-tenant key lifecycle (KEM + signature suites)       │
+│  • hybrid crypto operations (encapsulate/sign/verify)        │
+│  • policy, audit (hash-chained), rate limiting               │
+└──────────────────────────────┬───────────────────────────────┘
+                               │ SQL (parameterized, TLS)
+                               ▼
+                      ┌────────────────┐
+                      │ PostgreSQL 16  │
+                      │  (Neon or self)│
+                      └────────────────┘
+```
+
+## C4 Level 2 — Containers
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                        docker-compose network                        │
+│                                                                      │
+│  ┌──────────────────┐        ┌──────────────────────────────────┐   │
+│  │ nginx :8080      │───────▶│ Next.js 16 (SYSTEM OF RECORD)    │   │
+│  │ PQC-tuned        │        │ :3000                            │   │
+│  │ buffers (16k/32k)│        │                                  │   │
+│  │ 25 MB body cap   │        │  UI: (dashboard)/* pages         │   │
+│  └──────────────────┘        │  API: /api/v1/* route handlers   │   │
+│                              │        │                         │   │
+│  ┌──────────────────┐        │        ▼                         │   │
+│  │ FastAPI :8000    │        │  src/lib server modules:         │   │
+│  │ REFERENCE ONLY   │        │   ├─ lib/tenancy   (identity)    │   │
+│  │ (ADR-001)        │        │   ├─ lib/kms       (envelope)    │   │
+│  │ liboqs engine    │        │   ├─ lib/crypto    (hybrid PQC)  │   │
+│  │ in-memory stores │        │   ├─ lib/policy                 │   │
+│  └──────────────────┘        │   └─ lib/audit     (hash chain)  │   │
+│                              └────────────┬─────────────────────┘   │
+│                                           │ SQL                      │
+│                                           ▼                          │
+│                              ┌──────────────────────────────────┐   │
+│                              │ PostgreSQL: pqc_keys,            │   │
+│                              │ pqc_tenants, pqc_audit_log,      │   │
+│                              │ pqc_policies                     │   │
+│                              └──────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+**Trust boundaries:** (1) browser ↔ nginx, (2) nginx ↔ containers,
+(3) app ↔ database, (4) code ↔ `PQC_MASTER_KEK_HEX` (the KEK must never
+enter the database or API responses).
+
+## Monorepo Layout (actual)
 
 ```
 hybrid-pqc-platform/
-├── apps/
-│   ├── web-dashboard/      Next.js 16 dashboard — key management, audit log, telemetry
-│   └── api-gateway/        FastAPI REST gateway — policy, KMS, audit, crypto endpoints
-├── packages/
-│   └── crypto_core/        Python hybrid crypto engine (zero network I/O)
+├── src/                       # SYSTEM OF RECORD (Next.js 16, ADR-001)
+│   ├── app/(dashboard)/       #   UI: keys, crypto lab, audit, policies, telemetry
+│   ├── app/api/v1/            #   REST API (tenants, keys, policies, crypto, audit)
+│   └── lib/
+│       ├── crypto/            #   hybrid-kem.ts, hybrid-sig.ts (@noble/*)
+│       ├── kms/               #   envelope.ts (AES-256-GCM+AAD), key-store.ts
+│       ├── tenancy/           #   API-key identity, rate limiting
+│       ├── audit/             #   append-only log + SHA-256 chain
+│       └── db.ts              #   Postgres/Neon handle + migrations
+├── apps/api-gateway/          # FastAPI REFERENCE implementation (in-memory)
+├── packages/                  # crypto_core + kms_adapter (liboqs, reference)
 ├── infra/
-│   ├── docker/             Dockerfiles (multi-stage, non-root, liboqs from source)
-│   └── reverse-proxy/      nginx config (PQC-tuned buffer limits)
+│   ├── docker/                # multi-stage Dockerfiles (liboqs pinned from source)
+│   └── reverse-proxy/         # nginx (PQC-sized buffers, security headers)
 ├── tests/
-│   ├── unit/               Fast pytest suite (no network)
-│   ├── integration/        Full HTTP via TestClient
-│   └── benchmarks/         Latency / payload overhead reports
-└── docs/                   Architecture, security model, API spec, handover guide
-```
-
----
-
-## Component Architecture
-
-```
-┌─────────────────────────────────────────────────┐
-│                  Client / Browser                │
-└───────────────────────┬─────────────────────────┘
-                        │ HTTPS
-                        ▼
-┌─────────────────────────────────────────────────┐
-│          nginx reverse-proxy (:8080)             │
-│  (PQC-tuned headers: 32k buffers, 25 MB body)   │
-└────────────┬────────────────┬───────────────────┘
-             │                │
-             ▼                ▼
-┌────────────────┐   ┌───────────────────────────┐
-│  Next.js 16    │   │   FastAPI API Gateway       │
-│  Dashboard     │   │   (:8000)                  │
-│  (:3000)       │   │                            │
-│                │   │  /api/v1/tenants            │
-│  Key Mgmt      │   │  /api/v1/keys              │
-│  Crypto Lab    │   │  /api/v1/keys/rotate        │
-│  Audit Log     │   │  /api/v1/keys/{id}/revoke   │
-│  Telemetry     │   │  /api/v1/policies          │
-│  Policies      │   │  /api/v1/crypto/sign        │
-│                │   │  /api/v1/crypto/verify      │
-│  TypeScript    │   │  /api/v1/audit-logs         │
-│  @noble/pqc    │   │                            │
-└────────────────┘   └────────────┬──────────────┘
-                                  │
-                                  ▼
-                     ┌────────────────────────────┐
-                     │   packages/crypto_core      │
-                     │                            │
-                     │   HybridCryptoEngine        │
-                     │   - generate_hybrid_identity│
-                     │   - encapsulate / decapsulate│
-                     │   - sign / verify           │
-                     │   - encrypt_envelope (AES)  │
-                     │                            │
-                     │   Libraries:               │
-                     │   - liboqs-python (ML-KEM, │
-                     │     ML-DSA)                │
-                     │   - cryptography (X25519,  │
-                     │     Ed25519, HKDF, AES-GCM)│
-                     └────────────────────────────┘
+│   ├── web/                   #   unit tests (node:test): crypto bounds, audit chain
+│   ├── integration/           #   real-PostgreSQL store tests (disposable schema)
+│   ├── unit/ + integration/   #   pytest suites (reference engine)
+│   └── benchmarks/            #   latency / payload overhead
+└── docs/                      # architecture (this file), security model,
+                               # API spec, operations, ADRs, handover
 ```
 
 ---
 
 ## Cryptographic Design
 
-### Key Encapsulation (KEM)
+### Key Encapsulation (KEM) — `X25519 + ML-KEM-768`
 
-**Algorithm suite:** `X25519 + ML-KEM-768`  
-**Standard:** NIST FIPS 203 (ML-KEM-768) + RFC 7748 (X25519)
+Per [ADR-002](adr/ADR-002-hybrid-suites-and-combiner.md) and
+IETF `draft-ounsworth-cfrg-kem-combiners`:
 
 ```
-Alice (encapsulator):
-  ephem_priv, ephem_pub  ← X25519.GenerateKeyPair()
-  ss_x25519             ← X25519.DH(ephem_priv, recipient_pub)
-  pqc_ct, ss_mlkem      ← ML-KEM-768.Encapsulate(recipient_pqc_pub)
-  ss                    ← HKDF-SHA256(ss_x25519 ∥ ss_mlkem ∥ ephem_pub ∥ recipient_pqc_pub,
-                                      info="hybrid-kem-v1")
-  → send (ephem_pub, pqc_ct)
+Encapsulator                              Decapsulator (key holder)
+────────────                              ─────────────────────────
+ephem ← X25519.keygen()
+ss_x ← X25519.DH(ephem, recip_pub)        ss_x ← X25519.DH(priv_x25519, ephem_pub)
+(ct, ss_pq) ← ML-KEM768.Encap(pub)        ss_pq ← ML-KEM768.Decap(ct, priv_pqc)
 
-Bob (decapsulator):
-  ss_x25519             ← X25519.DH(priv_x25519, ephem_pub)
-  ss_mlkem              ← ML-KEM-768.Decapsulate(priv_pqc_kem, pqc_ct)
-  ss                    ← HKDF-SHA256(same inputs)
+ss = HKDF-SHA256(ss_x ‖ ss_pq,
+                 info = ek_x25519 ‖ ek_mlkem ‖ "hybrid-kem-v1")
 ```
 
-The KEM combiner follows IETF `draft-ounsworth-cfrg-kem-combiners`.
+Both shared secrets **and both public keys** are bound into the KDF. Type
+and length invariants are enforced at deserialization (exact byte lengths;
+malformed input throws, never truncates).
 
-### Digital Signatures
+### Composite Signatures — `Ed25519 + ML-DSA-65`
 
-**Algorithm suite:** `Ed25519 + ML-DSA-65`  
-**Standard:** NIST FIPS 204 (ML-DSA-65) + RFC 8032 (Ed25519)
+Both algorithms sign independently; verification requires **both** to pass
+(AND-composition). Failure of either component invalidates the signature.
 
-Both signatures are computed independently over the same message. Verification requires **both** to pass. A failure of either component invalidates the composite signature.
+### Envelope Encryption at Rest
 
-### Envelope Encryption
-
-Data at rest is protected with **AES-256-GCM**. The 32-byte session key comes from the hybrid KEM shared secret. Private keys are wrapped in an envelope before storage (never stored in plaintext).
-
----
-
-## Multi-Tenant Isolation
-
-- Each API key resolves to exactly one `tenant_id`.
-- API key hashes (SHA-256) are stored; raw keys are never persisted or logged.
-- Key records, audit events, and policies are scoped to `tenant_id`.
-- Cross-tenant data access is impossible by design: all queries include `tenant_id` as a primary filter.
+Private keys are sealed with AES-256-GCM (version byte, 96-bit nonce,
+128-bit tag) with **AAD = `tenant_id:key_id`**, so a sealed blob transplanted
+to another tenant or key id fails authentication. Full rationale and the KEK
+lifecycle: [ADR-003](adr/ADR-003-identity-and-key-material.md).
 
 ---
 
 ## Key State Machine
 
 ```
-         ┌─────────┐
-         │  active │ ← only state that encrypts/signs new data
-         └────┬────┘
-              │ rotate()
-              ▼
-      ┌──────────────┐
-      │ verify_only  │ ← still valid for verification/decapsulation
-      └──────┬───────┘
-             │ retire() / revoke()
+        ┌──────────┐
+        │  active  │ → only state that signs/encapsulates new data
+        └────┬─────┘
+             │ rotate()  — replacement created & activated FIRST,
+             │             then the old key is demoted (no window
+             │             where the tenant has no active key)
              ▼
-       ┌──────────┐
-       │ revoked  │ ← cannot be used for any operation
-       └──────────┘
+   ┌───────────────┐
+   │  verify_only  │ → still valid for verify/decapsulate (in-flight data)
+   └───────┬───────┘
+           │ retire() / revoke()
+           ▼
+     ┌──────────┐
+     │ revoked  │ → cannot be used for ANY operation; kmsGetPrivateKey
+     └──────────┘   returns null; revocation is terminal (idempotent)
 ```
 
-Zero-downtime rotation: the previous `active` key moves to `verify_only` while the new `active` key takes over. In-flight decapsulations and verifications continue against the old key during the transition window.
+Sequence — zero-downtime rotation:
+
+```
+Client            API (src/app/api/v1/keys)          KMS / DB
+  │  POST /keys/rotate   │                              │
+  │─────────────────────▶│  check policy + rate limit   │
+  │                      │  generate new hybrid pair    │
+  │                      │  seal priv (AAD tenant:key)  │
+  │                      │  INSERT new key state=active │
+  │                      │─────────────────────────────▶│
+  │                      │  UPDATE old key state=verify_only
+  │                      │─────────────────────────────▶│
+  │  ◀─ new key_id ──────│  audit(key.rotate)           │
+```
+
+If any step fails, the tenant always retains an active key: the replacement
+is committed before the old key is demoted.
+
+---
+
+## Multi-Tenant Isolation (defense in depth)
+
+1. **Query level:** every read/write on `pqc_keys`, `pqc_policies`,
+   `pqc_audit_log` filters on `tenant_id` derived from the API key.
+2. **Cryptographic level:** sealed private keys are AAD-bound to
+   `tenant:key` — cross-tenant blob transplantation fails GCM authentication
+   even if the query filter were bypassed.
+3. **Audit level:** events are tenant-scoped; verification re-computes the
+   chain so retroactive edits are detectable.
+
+---
+
+## KEK Lifecycle and Disaster Recovery
+
+Full runbook: [`docs/OPERATIONS.md`](OPERATIONS.md). Non-negotiables:
+
+- `PQC_MASTER_KEK_HEX` is required in production (fail-closed) and must be
+  backed up in at least two independent secure locations **before** the first
+  key is provisioned — losing the KEK without backup makes every sealed key
+  unrecoverable by design.
+- KEK compromise is a full-security-event: rotate the KEK, re-seal all
+  `encrypted_private_key` values (versioned envelopes support this), and
+  audit the re-wrap.
 
 ---
 
 ## Production Hardening Checklist
 
-- [ ] Replace in-memory stores with PostgreSQL + a dedicated KMS (e.g. AWS KMS, HashiCorp Vault, or Neon)
-- [ ] Add TLS termination at the nginx layer with PQC-hybrid TLS certs (NIST FIPS 140-3)
-- [ ] Configure horizontal pod autoscaling for the API Gateway
-- [ ] Enable structured logging and ship to a SIEM
-- [ ] Set up Prometheus metrics + Grafana dashboards for key operation latencies
-- [ ] Implement per-tenant rate limiting (see `tenancy/` module)
-- [ ] Configure automated key rotation via a scheduler (e.g. Kubernetes CronJob)
+Status mirrors reality; unchecked items are pending work, not aspirational
+claims.
+
+- [x] Persistent storage (PostgreSQL/Neon) with parameterized tenant-scoped SQL
+- [x] Envelope encryption with AAD binding; fail-closed KEK in production
+- [x] Tamper-evident audit hash chain (`auditVerifyChain`)
+- [x] Strict deserialization length checks on all PQC key material
+- [x] CI: SAST (CodeQL), secret scan (gitleaks), Trivy, SBOM (CycloneDX)
+- [ ] External KMS/HSM root (AWS KMS / Vault Transit) per ADR-003 roadmap
+- [ ] TLS termination at nginx with PQC-hybrid certificates
+- [ ] Shared rate limiter (Redis/DB counter) for multi-instance deployments
+- [ ] Structured logging → SIEM; Prometheus metrics + Grafana dashboards
+- [ ] Automated key-rotation scheduler (per-tenant `rotation_interval_days`)
+- [ ] External cryptographic review / penetration test

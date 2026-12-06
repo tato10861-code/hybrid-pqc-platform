@@ -50,7 +50,7 @@ docker-compose up --build
            (PQC-tuned buffers)
 ```
 
-**Full architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+**Full architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — C4 views, key-lifecycle sequence diagrams, and the KEK/DR model. Architecture decisions: [`docs/adr/`](docs/adr/) — ADR-001 defines the TypeScript stack (`src/`) as the system of record and the FastAPI/liboqs stack as a reference implementation for interop evaluation.
 
 ---
 
@@ -89,10 +89,10 @@ nginx buffer limits, payload caps, and documentation are configured accordingly.
 ```
 hybrid-pqc-platform/
 ├── apps/
-│   └── api-gateway/        # FastAPI backend (main.py, models.py)
+│   └── api-gateway/        # FastAPI REFERENCE implementation (ADR-001)
 ├── packages/
-│   ├── crypto_core/        # Python hybrid crypto engine
-│   └── kms_adapter/        # Envelope encryption key store
+│   ├── crypto_core/        # liboqs-based reference engine
+│   └── kms_adapter/        # Reference envelope key store
 ├── infra/
 │   ├── docker/             # Multi-stage Dockerfiles (liboqs from source)
 │   └── reverse-proxy/      # nginx config (PQC-tuned)
@@ -101,12 +101,15 @@ hybrid-pqc-platform/
 │   ├── integration/        # Tenant isolation + lifecycle tests
 │   └── benchmarks/         # Latency / payload overhead reports
 ├── docs/
-│   ├── ARCHITECTURE.md     # System design and component diagram
+│   ├── ARCHITECTURE.md     # C4 views, key lifecycle, KEK/DR model
 │   ├── SECURITY_MODEL.md   # Threat model, invariants, SBOM
 │   ├── API_SPEC.md         # Full REST API reference
+│   ├── OPERATIONS.md       # SLOs, KEK backup/rotation runbook, IR
+│   ├── adr/                # Architecture Decision Records (ADR-001..004)
 │   └── HANDOVER_GUIDE.md   # Commercial readiness checklist
-├── src/                    # Next.js 16 App Router dashboard + TypeScript crypto
-│   └── lib/crypto/         # @noble/post-quantum hybrid KEM/sig
+├── src/                    # SYSTEM OF RECORD (ADR-001): Next.js 16 dashboard + API
+│   ├── app/api/v1/         #   REST route handlers
+│   └── lib/                #   tenancy, kms (envelope), crypto, audit (hash chain)
 ├── docker-compose.yml
 ├── LICENSE.md              # MIT (no GPL/AGPL dependencies)
 └── README.md

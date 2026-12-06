@@ -1,0 +1,97 @@
+# Operations Runbook — Hybrid PQC Platform
+
+Scope: production operation of the TypeScript system of record
+([ADR-001](adr/ADR-001-stack-unification.md)). For vulnerability handling see
+[SECURITY.md](../SECURITY.md); for threat model see
+[SECURITY_MODEL.md](SECURITY_MODEL.md).
+
+## 1. Service Level Objectives
+
+| Objective | Target | Rationale |
+|---|---|---|
+| API availability (encapsulate/sign/verify) | 99.5% monthly | PQC ops are on the data path for key material |
+| Key management availability (create/rotate/revoke) | 99.9% monthly | lifecycle ops are lower-volume but critical |
+| p95 latency — hybrid encapsulate | ≤ 250 ms | ML-KEM-768 encap is fast; HKDF negligible |
+| p95 latency — hybrid sign | ≤ 400 ms | ML-DSA-65 sign dominates (≈ ms range) |
+| Audit chain verification | weekly, + after any DB incident | detects tampering |
+| Key rotation interval | per policy `rotation_interval_days` (default enforced) | limits blast radius |
+
+Error budget policy: sustained >100% budget burn on key-management
+availability freezes non-security feature work until restored.
+
+## 2. KEK Management (highest-severity asset)
+
+The KEK (`PQC_MASTER_KEK_HEX`, 32 bytes) seals every private key. Per
+[ADR-003](adr/ADR-003-identity-and-key-material.md):
+
+### 2.1 Provisioning
+
+1. Generate on an air-gapped machine: `openssl rand -hex 32`.
+2. Store in **two independent secure locations** (e.g. two different
+   hardware-token protected vaults). Verify integrity by storing the
+   SHA-256 of the KEK alongside (not the KEK itself).
+3. Inject into the runtime as `PQC_MASTER_KEK_HEX`. Never commit, log, or
+   place the KEK in the database.
+
+### 2.2 Loss scenarios
+
+| Scenario | Impact | Recovery |
+|---|---|---|
+| KEK lost, backup exists | none (if not destroyed in runtime) | restore from backup |
+| KEK lost, no backup | **all sealed private keys permanently unrecoverable** | none — re-provision tenants and keys; this is why two backups are mandatory before first use |
+| KEK compromised | attacker can unseal all keys | rotate KEK → re-seal all keys (below) |
+
+### 2.3 KEK rotation / compromise response
+
+1. Revoke API keys of affected tenants if compromise is confirmed.
+2. Generate new KEK; deploy to runtime with both old and new KEK available
+   briefly (old for read, new for write).
+3. Re-wrap job: for each `pqc_keys` row, `openSecret(..., oldKek)` then
+   `sealSecret(..., newKek)` with the same AAD; envelope version byte keeps
+   this forward-compatible.
+4. Purge the old KEK from all stores; rotate any credential that could have
+   accessed it; audit the re-wrap (`key.rotate` per key).
+
+## 3. Routine Operations
+
+| Operation | Frequency | Command / location |
+|---|---|---|
+| Audit chain verification | weekly + post-incident | `auditVerifyChain()` (expose via admin route or run in a maintenance job) |
+| Key rotation | per policy | `POST /api/v1/keys/rotate` |
+| Backup | continuous (managed Neon) or daily dump | verify restore quarterly |
+| SBOM / dependency audit | every CI run + weekly schedule | `.github/workflows/security.yml` |
+| Review `auth.failure` / `rate_limit.exceeded` spikes | daily | audit-log API, `outcome='failure'` |
+| Restore drill | quarterly | restore DB dump to scratch schema + verify chain + decrypt one sealed key |
+
+## 4. Incident Response (summary)
+
+1. **Detect** — audit-log anomalies (failure spikes, unknown tenants),
+   Trivy/CodeQL alerts, chain verification failure.
+2. **Contain** — revoke suspect API keys (`POST /keys/{id}/revoke`,
+   terminal state), restrict `PQC_CORS_ORIGINS`, scale down exposed surface.
+3. **Assess** — did sealed-key material or the KEK come into play? Chain
+   broken? Use `auditVerifyChain` to bound the tampered window.
+4. **Eradicate/Recover** — rotate KEK per §2.3 if key material is suspected;
+   restore from backup if DB integrity is lost; verify chain after restore.
+5. **Report** — follow the response targets in `SECURITY.md`; notify affected
+   tenants; export the audit-log window as evidence.
+
+## 5. Scaling Notes
+
+- Rate limiting is per-instance; deploy a shared limiter (Redis/DB counter)
+  before running more than one API instance.
+- The audit hash chain assumes a serialized writer ([ADR-004](adr/ADR-004-audit-hash-chain.md));
+  route audit writes through a single queue/worker at scale.
+- PQC payloads are large (ML-DSA-65 sig ≤ 3,309 B; ML-KEM-768 ct 1,088 B):
+  keep nginx buffers/payload caps sized as in `infra/reverse-proxy/nginx.conf`
+  when fronting other proxies.
+
+## 6. Deployment
+
+- `docker-compose up --build` with `.env` from `.env.example` (set
+  `PQC_MASTER_KEK_HEX`; optionally `PQC_DEMO_API_KEY`).
+- Migrations run automatically on first DB connection (`src/lib/db.ts`,
+  idempotent `CREATE TABLE IF NOT EXISTS` + `ADD COLUMN IF NOT EXISTS`).
+- Health endpoints: `/api/health` (Next.js), `/health` (FastAPI reference).
+- CI gates before deploy: Next.js build + typecheck + lint, unit + store
+  integration tests, npm/pip audit, CodeQL, Trivy, SBOM.

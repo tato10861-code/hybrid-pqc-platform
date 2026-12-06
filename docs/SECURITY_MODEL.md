@@ -1,5 +1,7 @@
 # Security Model — Hybrid PQC Enterprise Platform
 
+Architectural decisions underpinning this model: [ADR-002](adr/ADR-002-hybrid-suites-and-combiner.md) (hybrid suites), [ADR-003](adr/ADR-003-identity-and-key-material.md) (key material & KEK), [ADR-004](adr/ADR-004-audit-hash-chain.md) (audit chain). Operational procedures: [OPERATIONS.md](OPERATIONS.md).
+
 ## Threat Model
 
 ### Primary Threat: Harvest-Now-Decrypt-Later (HNDL)
