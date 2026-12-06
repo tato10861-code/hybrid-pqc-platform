@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withAuth } from "@/lib/api-auth";
+import { requireWritable, withAuth } from "@/lib/api-auth";
 import { kmsGetKey, kmsRevokeKey, kmsRedactedView } from "@/lib/kms/key-store";
 import { auditLog } from "@/lib/audit";
 import { z } from "zod";
@@ -28,6 +28,8 @@ const RevokeSchema = z.object({ reason: z.string().min(1).max(500) });
 
 export async function DELETE(req: NextRequest, { params }: Params) {
   return withAuth(async (_req, { tenant, apiKey, sourceIp }) => {
+    const denied = requireWritable(tenant);
+    if (denied) return denied;
     const { id } = await params;
     try {
       const body = await _req.json().catch(() => ({}));

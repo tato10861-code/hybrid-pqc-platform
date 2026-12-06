@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { withAuth } from "@/lib/api-auth";
+import { requireWritable, withAuth } from "@/lib/api-auth";
 import { kmsRotateKey, kmsRedactedView } from "@/lib/kms/key-store";
 import { auditLog } from "@/lib/audit";
 
 const RotateSchema = z.object({ key_id: z.string().min(1) });
 
 export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
+  const denied = requireWritable(tenant);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const parsed = RotateSchema.safeParse(body);

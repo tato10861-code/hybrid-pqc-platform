@@ -15,7 +15,7 @@ All `/api/v1/` endpoints require an `X-API-Key` header. Keys are provisioned via
 | HTTP Status | Meaning |
 |-------------|---------|
 | `401` | Missing or invalid API key |
-| `403` | Key exists but tenant mismatch |
+| `403` | Key exists but tenant mismatch, or the tenant is read-only (`READ_ONLY_TENANT`, returned for management writes by the demo key) |
 | `422` | Validation error (see `detail`) |
 | `429` | Rate limit exceeded (100 req/min default) |
 | `500` | Internal server error |

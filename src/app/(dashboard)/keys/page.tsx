@@ -32,6 +32,7 @@ export default function KeysPage() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [rotating, setRotating] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [form, setForm] = useState({ key_type: "kem", algo_suite: "hybrid-kem-x25519-mlkem768" });
 
   const fetchKeys = useCallback(() => {
@@ -47,23 +48,27 @@ export default function KeysPage() {
 
   async function createKey() {
     setCreating(true);
+    setActionError(null);
     const body = { key_type: form.key_type, algo_suite: form.algo_suite };
-    await fetch("/api/v1/keys", {
+    const res = await fetch("/api/v1/keys", {
       method: "POST",
       headers: { "x-api-key": API_KEY, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
+    if (!res.ok) setActionError((await res.json().catch(() => null))?.error ?? "Key creation failed");
     fetchKeys();
     setCreating(false);
   }
 
   async function rotateKey(keyId: string) {
     setRotating(keyId);
-    await fetch("/api/v1/keys/rotate", {
+    setActionError(null);
+    const res = await fetch("/api/v1/keys/rotate", {
       method: "POST",
       headers: { "x-api-key": API_KEY, "content-type": "application/json" },
       body: JSON.stringify({ key_id: keyId }),
     });
+    if (!res.ok) setActionError((await res.json().catch(() => null))?.error ?? "Key rotation failed");
     fetchKeys();
     setRotating(null);
   }
@@ -74,6 +79,12 @@ export default function KeysPage() {
         <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 8px" }}>Key Management</h1>
         <p style={{ color: "#64748b", margin: 0, fontSize: 14 }}>Generate, rotate, and revoke hybrid PQC key pairs. Keys never leave the KMS in plaintext.</p>
       </div>
+
+      {actionError && (
+        <div role="alert" style={{ background: "#2a1111", border: "1px solid #7f1d1d", color: "#fca5a5", borderRadius: 10, padding: "12px 16px", marginBottom: 20, fontSize: 14 }}>
+          {actionError}
+        </div>
+      )}
 
       {/* Create key panel */}
       <div style={{ background: "#0c1526", border: "1px solid #1a2d4a", borderRadius: 16, padding: "24px", marginBottom: 28 }}>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { withAuth } from "@/lib/api-auth";
+import { requireWritable, withAuth } from "@/lib/api-auth";
 import { kmsCreateKey, kmsListKeys, kmsRedactedView } from "@/lib/kms/key-store";
 import { auditLog } from "@/lib/audit";
 
@@ -12,6 +12,8 @@ const CreateKeySchema = z.object({
 });
 
 export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
+  const denied = requireWritable(tenant);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const parsed = CreateKeySchema.safeParse(body);

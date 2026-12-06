@@ -13,6 +13,14 @@ export type AuthContext = {
   sourceIp: string | null;
 };
 
+export function requireWritable(tenant: Tenant): NextResponse | null {
+  if (!tenant.read_only) return null;
+  return NextResponse.json(
+    { error: "Tenant is read-only", code: "READ_ONLY_TENANT" },
+    { status: 403 }
+  );
+}
+
 export function getSourceIp(req: NextRequest): string | null {
   return (
     req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??

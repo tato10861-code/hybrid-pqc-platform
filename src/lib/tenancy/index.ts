@@ -13,6 +13,7 @@ export type Tenant = {
   plan: "starter" | "pro" | "enterprise";
   created_at: string;
   rate_limit_rpm: number;
+  read_only: boolean;
 };
 
 // In-memory store (production: Neon PostgreSQL)
@@ -32,6 +33,7 @@ const DEMO: Tenant = {
   plan: "starter",
   created_at: "2026-01-01T00:00:00Z",
   rate_limit_rpm: 100,
+  read_only: true,
 };
 tenantByKey.set(DEMO.api_key, DEMO);
 tenantById.set(DEMO.tenant_id, DEMO);
@@ -44,6 +46,7 @@ export function tenantCreate(name: string, customKey?: string): Tenant {
     plan: "starter",
     created_at: new Date().toISOString(),
     rate_limit_rpm: 100,
+    read_only: false,
   };
   tenantByKey.set(tenant.api_key, tenant);
   tenantById.set(tenant.tenant_id, tenant);
