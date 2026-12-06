@@ -1,5 +1,9 @@
 # Handover Guide — Hybrid PQC Enterprise Platform
 
+Original author & sole copyright holder: **tato10861-code** (Copyright (c) 2026).
+All assets in this repository — source code, architecture, documentation, and
+security design — were authored by the repository owner.
+
 ## For the Buyer / New Owner
 
 This guide covers everything needed to take ownership of, run, and extend the platform.
