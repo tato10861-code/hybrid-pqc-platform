@@ -46,3 +46,10 @@ test("KEK resolution: valid hex, invalid hex, and production fail-closed", () =>
   assert.throws(() => resolveMasterKek({ PQC_MASTER_KEK_HEX: "zz" }), /64 hex/);
   assert.throws(() => resolveMasterKek({ NODE_ENV: "production" }), /required in production/);
 });
+
+test("refuses the public CI test KEK in production", () => {
+  const publicKek = "aa0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+  assert.throws(() => resolveMasterKek({ NODE_ENV: "production", PQC_MASTER_KEK_HEX: publicKek }), /public CI test key/);
+  assert.equal(resolveMasterKek({ NODE_ENV: "development", PQC_MASTER_KEK_HEX: publicKek }).length, 32);
+});
+

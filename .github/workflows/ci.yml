@@ -224,13 +224,12 @@ jobs:
           path: test-results/
 
   # ─────────────────────────────────────────────
-  # 5. Docker build validation (PRs only)
+  # 5. Docker build validation and smoke tests
   # ─────────────────────────────────────────────
   docker-build:
     name: Docker Build Validation
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    if: github.event_name == 'pull_request'
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
@@ -241,25 +240,45 @@ jobs:
       - name: Validate docker-compose config
         run: docker compose config --quiet
 
-      - name: Build web-dashboard image (no push)
+      - name: Build web-dashboard image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: infra/docker/Dockerfile.web
+          load: true
           push: false
-          tags: hybrid-pqc/web-dashboard:pr-${{ github.event.pull_request.number }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: hybrid-pqc/web-dashboard:ci
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
 
-      - name: Build api-gateway image (no push)
+      - name: Build api-gateway image (liboqs compiled from source)
         uses: docker/build-push-action@v6
         with:
           context: .
           file: infra/docker/Dockerfile.api
+          load: true
           push: false
-          tags: hybrid-pqc/api-gateway:pr-${{ github.event.pull_request.number }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: hybrid-pqc/api-gateway:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Smoke test web-dashboard
+        run: |
+          docker run -d --name web -p 3000:3000 hybrid-pqc/web-dashboard:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/ > /dev/null; then echo "web ok"; exit 0; fi
+            sleep 2
+          done
+          docker logs web; exit 1
+
+      - name: Smoke test api-gateway
+        run: |
+          docker run -d --name api -p 8000:8000 hybrid-pqc/api-gateway:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health | grep -q '"status"'; then echo "api ok"; exit 0; fi
+            sleep 2
+          done
+          docker logs api; exit 1
 
   # ─────────────────────────────────────────────
   # 6. PR deployment preview comment

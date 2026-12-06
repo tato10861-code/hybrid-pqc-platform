@@ -7,6 +7,9 @@ const HEADER_BYTES = 1 + NONCE_BYTES + TAG_BYTES;
 
 let devKek: Buffer | null = null;
 
+// Committed to the public repository for CI only; must never protect production data.
+const PUBLIC_TEST_KEK_HEX = "aa0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+
 type EnvRecord = Partial<Record<string, string>>;
 
 export function resolveMasterKek(env: EnvRecord = process.env): Buffer {
@@ -14,6 +17,9 @@ export function resolveMasterKek(env: EnvRecord = process.env): Buffer {
   if (hex) {
     if (!/^[0-9a-fA-F]{64}$/.test(hex)) {
       throw new Error("PQC_MASTER_KEK_HEX must be 64 hex characters (32 bytes)");
+    }
+    if (env.NODE_ENV === "production" && hex.toLowerCase() === PUBLIC_TEST_KEK_HEX) {
+      throw new Error("PQC_MASTER_KEK_HEX is the public CI test key and cannot be used in production");
     }
     return Buffer.from(hex, "hex");
   }
