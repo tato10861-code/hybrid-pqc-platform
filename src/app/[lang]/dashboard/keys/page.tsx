@@ -36,6 +36,7 @@ export default function KeysPage() {
   const [rotating, setRotating] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [readOnly, setReadOnly] = useState(false);
+  const [dueCount, setDueCount] = useState<number | null>(null);
   const [form, setForm] = useState({ key_type: "kem", algo_suite: "hybrid-kem-x25519-mlkem768" });
 
   const fetchKeys = useCallback(() => {
@@ -54,6 +55,10 @@ export default function KeysPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setReadOnly(Boolean(d?.read_only)))
       .catch(() => setReadOnly(false));
+    fetch("/api/v1/keys/rotation-due", { headers: { "x-api-key": API_KEY } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setDueCount(typeof d?.total === "number" ? d.total : null))
+      .catch(() => setDueCount(null));
   }, []);
 
   async function createKey() {
@@ -89,6 +94,12 @@ export default function KeysPage() {
         <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 8px" }}>{t.keys.title}</h1>
         <p style={{ color: "#64748b", margin: 0, fontSize: 14 }}>{t.keys.subtitle}</p>
       </div>
+
+      {dueCount !== null && dueCount > 0 && (
+        <div role="status" style={{ background: "#1a1526", border: "1px solid #8b5cf650", color: "#c4b5fd", borderRadius: 10, padding: "12px 16px", marginBottom: 20, fontSize: 14 }}>
+          <strong>{dueCount}</strong> key{dueCount === 1 ? "" : "s"} due for rotation (expired or beyond the rotation interval). Rotate manually below, or schedule <code style={{ fontFamily: "monospace" }}>POST /api/v1/keys/rotation-sweep</code> from your automation.
+        </div>
+      )}
 
       {readOnly && (
         <div role="status" style={{ background: "#2a1f0a", border: "1px solid #b45309", color: "#fcd34d", borderRadius: 10, padding: "12px 16px", marginBottom: 20, fontSize: 14 }}>

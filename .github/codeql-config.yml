@@ -1,0 +1,17 @@
+# CodeQL analysis configuration.
+#
+# `js/insufficient-password-hash` is excluded deliberately (see ADR-003 and
+# docs/SECURITY_REVIEW.md): the rule targets password storage, but the flagged
+# sites hash high-entropy API-key tokens (256-bit random, `pqc_live_…`) with
+# HMAC-SHA256 for fast keyed lookups under `PQC_API_KEY_PEPPER`. A slow password
+# KDF (bcrypt/argon2) is the wrong tool for 256-bit random tokens: it adds no
+# entropy and would break rate-limit accounting. This exclusion is reviewed as
+# part of the external cryptographic audit scope.
+#
+# All other security-extended queries remain enabled for all paths.
+
+name: "CodeQL Config"
+
+query-filters:
+  - exclude:
+      id: js/insufficient-password-hash

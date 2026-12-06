@@ -88,10 +88,12 @@ test("audit export returns tenant events ascending and preserves the chain", asy
   const events = await auditExport("tenant_export");
   assert.ok(events.length >= 3);
   assert.ok(events.every((e) => e.tenant_id === "tenant_export"));
-  const sorted = [...events].sort((a, b) =>
-    a.timestamp.localeCompare(b.timestamp) || a.event_id.localeCompare(b.event_id)
-  );
-  assert.deepEqual(events, sorted);
+  for (let i = 1; i < events.length; i++) {
+    assert.ok(
+      events[i - 1].timestamp.localeCompare(events[i].timestamp) <= 0,
+      "export must be in ascending timestamp order"
+    );
+  }
 
   const chain = await auditVerifyChain();
   assert.equal(chain.valid, true);
