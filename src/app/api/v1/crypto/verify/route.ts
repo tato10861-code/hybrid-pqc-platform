@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withAuth } from "@/lib/api-auth";
 import { kmsGetKey } from "@/lib/kms/key-store";
@@ -24,7 +24,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const kv = kmsGetKey(parsed.data.key_id, tenant.tenant_id);
+    const kv = await kmsGetKey(parsed.data.key_id, tenant.tenant_id);
     if (!kv) return NextResponse.json({ error: "Key not found" }, { status: 404 });
     if (kv.key_type !== "sig") return NextResponse.json({ error: "Key is not a signing key" }, { status: 400 });
     // Allow verify_only keys — that's their purpose
@@ -39,7 +39,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
     const valid = hybridVerify(message, sig, pk);
     const latencyMs = performance.now() - start;
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       api_key: apiKey,
       action: "crypto.verify",

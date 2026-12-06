@@ -1,3 +1,4 @@
+import React from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -14,11 +15,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Hybrid PQC Platform — Post-Quantum Cryptography as a Service",
-  description: "Enterprise-grade Post-Quantum Cryptography platform. ML-KEM-768, ML-DSA-65, hybrid key exchange, multi-tenant key management. NIST FIPS 203/204/205 compliant.",
+  description: "Enterprise-grade Post-Quantum Cryptography platform. ML-KEM-768, ML-DSA-65, hybrid key exchange, multi-tenant key management. NIST FIPS 203/204 compliant.",
   keywords: ["post-quantum cryptography", "ML-KEM", "ML-DSA", "hybrid PQC", "quantum-safe", "FIPS 203", "FIPS 204"],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"

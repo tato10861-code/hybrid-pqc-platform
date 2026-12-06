@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 
-const API_KEY = "pqc_live_demo_key_readonly_1234";
+import { API_KEY } from "@/lib/client-api";
 
 type KeyVersion = {
   key_id: string;
@@ -42,6 +42,7 @@ export default function KeysPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchKeys(); }, [fetchKeys]);
 
   async function createKey() {

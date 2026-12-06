@@ -9,9 +9,9 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   return withAuth(async (_req, { tenant }) => {
     const { id } = await params;
-    const kv = kmsGetKey(id, tenant.tenant_id);
+    const kv = await kmsGetKey(id, tenant.tenant_id);
     if (!kv) return NextResponse.json({ error: "Key not found" }, { status: 404 });
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       action: "key.read",
       resource_id: id,
@@ -33,8 +33,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       const body = await _req.json().catch(() => ({}));
       const parsed = RevokeSchema.safeParse(body);
       const reason = parsed.success ? parsed.data.reason : "API revocation";
-      const kv = kmsRevokeKey(id, tenant.tenant_id, reason);
-      auditLog({
+      const kv = await kmsRevokeKey(id, tenant.tenant_id, reason);
+      await auditLog({
         tenant_id: tenant.tenant_id,
         api_key: apiKey,
         action: "key.revoke",

@@ -12,6 +12,9 @@
 
 # testing
 /coverage
+**/__pycache__/
+.pytest_cache/
+*.py[cod]
 
 # next.js
 /.next/

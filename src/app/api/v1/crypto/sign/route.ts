@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withAuth } from "@/lib/api-auth";
 import { kmsGetKey, kmsGetPrivateKey } from "@/lib/kms/key-store";
@@ -23,12 +23,12 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const kv = kmsGetKey(parsed.data.key_id, tenant.tenant_id);
+    const kv = await kmsGetKey(parsed.data.key_id, tenant.tenant_id);
     if (!kv) return NextResponse.json({ error: "Key not found" }, { status: 404 });
     if (kv.key_type !== "sig") return NextResponse.json({ error: "Key is not a signing key" }, { status: 400 });
     if (kv.state !== "active") return NextResponse.json({ error: "Key is not active for signing" }, { status: 400 });
 
-    const privKeyEncoded = kmsGetPrivateKey(parsed.data.key_id, tenant.tenant_id);
+    const privKeyEncoded = await kmsGetPrivateKey(parsed.data.key_id, tenant.tenant_id);
     if (!privKeyEncoded) return NextResponse.json({ error: "Private key unavailable" }, { status: 403 });
 
     const message = Buffer.from(parsed.data.message, "base64url");
@@ -38,7 +38,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
 
     const latencyMs = performance.now() - start;
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       api_key: apiKey,
       action: "crypto.sign",

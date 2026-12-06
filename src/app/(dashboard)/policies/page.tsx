@@ -52,7 +52,7 @@ export default function PoliciesPage() {
               <div style={{ background: "#080f20", border: "1px solid #1a2d4a", borderRadius: 10, padding: "14px" }}>
                 <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6, fontWeight: 600 }}>CLASSICAL FALLBACK</div>
                 <div style={{ fontFamily: "monospace", fontSize: 13, color: "#f59e0b" }}>{p.fallback}</div>
-                <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>Only for legacy clients that don't support PQC extensions</div>
+                <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>Only for legacy clients that don&apos;t support PQC extensions</div>
               </div>
               <div style={{ background: "#080f20", border: "1px solid #1a2d4a", borderRadius: 10, padding: "14px" }}>
                 <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6, fontWeight: 600 }}>AUTO-ROTATION</div>

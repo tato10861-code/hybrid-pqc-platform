@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const API_KEY = "pqc_live_demo_key_readonly_1234";
+import { API_KEY } from "@/lib/client-api";
 
 type AuditEntry = {
   event_id: string;
@@ -35,6 +35,7 @@ export default function AuditPage() {
   const [actionFilter, setActionFilter] = useState("");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     const params = new URLSearchParams({ limit: "50" });
     if (actionFilter) params.set("action", actionFilter);

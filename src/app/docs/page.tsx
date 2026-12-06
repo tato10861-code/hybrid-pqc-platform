@@ -10,7 +10,7 @@ export default function DocsPage() {
 
         <h1 style={{ fontSize: 36, fontWeight: 800, letterSpacing: "-0.03em", marginBottom: 12 }}>API Documentation</h1>
         <p style={{ color: "#94a3b8", fontSize: 18, marginBottom: 48 }}>
-          Hybrid PQC Platform — NIST FIPS 203/204/205 Compliant REST API
+          Hybrid PQC Platform — NIST FIPS 203/204 Compliant REST API
         </p>
 
         {[

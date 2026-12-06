@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { withAuth } from "@/lib/api-auth";
 import { auditQuery } from "@/lib/audit";
@@ -10,7 +9,7 @@ export const GET = withAuth(async (req, { tenant }) => {
   const action = url.searchParams.get("action") as Parameters<typeof auditQuery>[0]["action"] | null;
   const resource_id = url.searchParams.get("resource_id") ?? undefined;
 
-  const result = auditQuery({
+  const result = await auditQuery({
     tenant_id: tenant.tenant_id,
     action: action ?? undefined,
     resource_id,

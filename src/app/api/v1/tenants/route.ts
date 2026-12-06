@@ -5,20 +5,24 @@ import { auditLog } from "@/lib/audit";
 
 const CreateTenantSchema = z.object({
   name: z.string().min(2).max(100),
-  api_key: z.string().optional(),
 });
 
 export async function POST(req: NextRequest) {
   try {
+    const provisioningSecret = process.env.PROVISIONING_SECRET;
+    const presentedSecret = req.headers.get("x-provisioning-secret");
+    if (!provisioningSecret || presentedSecret !== provisioningSecret) {
+      return NextResponse.json({ error: "Provisioning is restricted", code: "FORBIDDEN" }, { status: 403 });
+    }
     const body = await req.json();
     const parsed = CreateTenantSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const tenant = tenantCreate(parsed.data.name, parsed.data.api_key);
+    const tenant = await tenantCreate(parsed.data.name);
 
-    auditLog({
+    await auditLog({
       tenant_id: tenant.tenant_id,
       actor_id: "system",
       action: "tenant.create",
