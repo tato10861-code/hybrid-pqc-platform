@@ -163,7 +163,7 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install -r apps/api-gateway/requirements.txt
-          pip install liboqs-python==0.11.0
+          pip install liboqs-python
 
       - name: Run PQC unit tests
         run: |
