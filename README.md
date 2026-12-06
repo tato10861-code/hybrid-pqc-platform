@@ -115,11 +115,23 @@ hybrid-pqc-platform/
 
 ## Running Tests
 
+Web platform (Next.js, TypeScript):
+
 ```bash
-# Install dependencies
+npm ci
+npm run test:unit                                  # crypto envelope and hybrid signatures
+
+# Store integration tests run against a real PostgreSQL 16 database.
+# Each run uses a disposable schema that is dropped afterwards.
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm run test:integration
+```
+
+Python gateway (legacy reference implementation):
+
+```bash
 pip install -r apps/api-gateway/requirements.txt
 
-# Unit tests (require liboqs-python)
+# Unit tests (require liboqs 0.16.0 and liboqs-python 0.16.0.2)
 pytest tests/unit/ -v
 
 # Integration tests
