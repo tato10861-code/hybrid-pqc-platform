@@ -238,6 +238,9 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Validate docker-compose config
+        env:
+          PQC_MASTER_KEK_HEX: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          PROVISIONING_SECRET: "ci-only-provisioning-secret-not-for-deployment"
         run: docker compose config --quiet
 
       - name: Build web-dashboard image
