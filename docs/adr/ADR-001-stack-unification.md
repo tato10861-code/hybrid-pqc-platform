@@ -6,15 +6,16 @@
 
 ## Context
 
-The repository contains two parallel, disconnected API implementations of the
-same domain (tenants, keys, policies, audit, crypto operations):
+The repository contained two parallel, disconnected API implementations of
+the same domain (tenants, keys, policies, audit, crypto operations) —
+originally under `apps/` and `packages/`, later moved under `reference/`:
 
 1. **TypeScript stack** — Next.js 16 App Router (`src/app/api/v1/*`) with
    server modules in `src/lib/` (KMS envelope encryption, key store on
    PostgreSQL/Neon, tenancy, rate limiting, audit hash chain). Fully tested
    (`tests/web`, `tests/integration` with a real PostgreSQL), persisted, and
    covered by the primary CI pipeline.
-2. **Python stack** — FastAPI gateway (`apps/api-gateway`) over
+2. **Python stack** — FastAPI gateway (`reference/api-gateway`) over
    `packages/crypto_core` + `packages/kms_adapter`, backed by **in-memory
    stores** only, plus its own pytest suites and liboqs-based engine.
 
@@ -36,9 +37,11 @@ two audit implementations, and two crypto engines that could silently drift.
 - The Python stack **must never be deployed as a production API** until it is
   lifted to parity (persistent KMS store, audit chain, rate limiting) — and
   any such parity work is out of scope until this ADR is superseded.
-- `apps/web-dashboard/package.json` (an empty manifest stub with no source)
-  is retained as a reserved workspace slot; the real dashboard lives in the
-  root Next.js application (`src/`).
+- The Python stack (gateway, packages, and the reserved `web-dashboard`
+  manifest stub) lives under **`reference/`** — a directory name that makes
+  the non-deployment status unambiguous. The real dashboard lives in the
+  root Next.js application (`src/`). CI paths, Dockerfile COPY paths, and
+  test `sys.path` entries were updated accordingly.
 
 ## Consequences
 

@@ -90,8 +90,10 @@ hybrid-pqc-platform/
 │       ├── tenancy/           #   API-key identity, rate limiting
 │       ├── audit/             #   append-only log + SHA-256 chain
 │       └── db.ts              #   Postgres/Neon handle + migrations
-├── apps/api-gateway/          # FastAPI REFERENCE implementation (in-memory)
-├── packages/                  # crypto_core + kms_adapter (liboqs, reference)
+├── reference/                 # Reference stack (ADR-001) — not a deployment target
+│   ├── api-gateway/           #   FastAPI in-memory gateway
+│   ├── packages/              #   crypto_core + kms_adapter (liboqs)
+│   └── web-dashboard/         #   reserved manifest stub
 ├── infra/
 │   ├── docker/                # multi-stage Dockerfiles (liboqs pinned from source)
 │   └── reverse-proxy/         # nginx (PQC-sized buffers, security headers)

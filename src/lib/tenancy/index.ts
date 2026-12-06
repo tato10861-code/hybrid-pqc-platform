@@ -31,11 +31,24 @@ const DEMO: Tenant = {
 
 const memoryTenants = new Map<string, Tenant>();
 
+let devPepper: string | null = null;
+
+function apiKeyPepper(): string {
+  const configured = process.env.PQC_API_KEY_PEPPER;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("PQC_API_KEY_PEPPER is required in production");
+  }
+  devPepper ??= randomBytes(32).toString("hex");
+  return devPepper;
+}
+
 // API keys are high-entropy random tokens (not passwords), so a fast keyed
 // hash is sufficient: HMAC-SHA256 with an optional server-side pepper defeats
 // offline hash-table attacks after a database leak (ADR-003).
 function hashApiKey(apiKey: string): string {
-  return createHmac("sha256", process.env.PQC_API_KEY_PEPPER ?? "")
+  return createHmac("sha256", apiKeyPepper())
+    // codeql[js/insufficient-password-hash] OK — API keys are 256-bit random tokens, not passwords; a fast keyed hash is the correct lookup primitive (ADR-003)
     .update(apiKey)
     .digest("hex");
 }

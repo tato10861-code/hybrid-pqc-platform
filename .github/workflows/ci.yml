@@ -86,7 +86,7 @@ jobs:
       - name: pip-audit
         run: |
           pip install --quiet pip-audit
-          pip-audit -r apps/api-gateway/requirements.txt
+          pip-audit -r reference/api-gateway/requirements.txt
 
   # ─────────────────────────────────────────────
   # 2b. Store integration tests against real PostgreSQL
@@ -146,7 +146,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
-          pip install -r apps/api-gateway/requirements.txt
+          pip install -r reference/api-gateway/requirements.txt
 
       - name: Run integration tests
         run: |
@@ -202,7 +202,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
-          pip install -r apps/api-gateway/requirements.txt
+          pip install -r reference/api-gateway/requirements.txt
           pip install liboqs-python==0.16.0.2
 
       - name: Run PQC unit tests
@@ -210,7 +210,7 @@ jobs:
           pytest tests/unit/ -v \
             --tb=short \
             --junitxml=test-results/unit.xml \
-            --cov=packages/crypto_core \
+            --cov=reference/packages/crypto_core \
             --cov-report=xml:test-results/coverage.xml \
             --cov-report=term-missing
         env:

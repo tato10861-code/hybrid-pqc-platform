@@ -20,7 +20,7 @@ os.environ.setdefault("PQC_MASTER_KEK_HEX", "aa" * 32)
 
 # Import after env vars are set
 import sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "apps", "api-gateway"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "reference", "api-gateway"))
 from main import app, _TENANTS, _hash_key  # noqa: E402
 
 

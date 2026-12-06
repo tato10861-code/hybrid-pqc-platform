@@ -89,6 +89,48 @@ The KEK (`PQC_MASTER_KEK_HEX`, 32 bytes) seals every private key. Per
 
 ## 6. Deployment
 
+### 6.1 Production Go-Live Environment Variables (Vercel or equivalent)
+
+The application fails closed without these. Generate each value **locally**
+(`openssl rand -hex 32`) and store a backup before uploading — never commit
+them or paste them into chats/tickets.
+
+| Variable | Purpose | Set via |
+|---|---|---|
+| `DATABASE_URL` | Postgres (Neon) connection string | Vercel env → Production |
+| `PQC_MASTER_KEK_HEX` | Root KEK sealing all private keys (`openssl rand -hex 32`) | Vercel env → Production |
+| `PQC_API_KEY_PEPPER` | API-key HMAC pepper (`openssl rand -hex 32`) | Vercel env → Production |
+| `PROVISIONING_SECRET` | Bearer for `POST /api/v1/tenants` (`openssl rand -hex 32`) | Vercel env → Production |
+| `NODE_ENV` | must be `production` for fail-closed checks | automatic on Vercel |
+
+Vercel CLI example (run locally, from the repo root):
+
+```bash
+openssl rand -hex 32   # repeat per secret; back each up first
+vercel env add PQC_MASTER_KEK_HEX production
+vercel env add PQC_API_KEY_PEPPER production
+vercel env add PROVISIONING_SECRET production
+vercel env add DATABASE_URL production
+vercel --prod --force   # redeploy so the new env vars take effect
+```
+
+Full lifecycle smoke test after deploy:
+
+```bash
+BASE=https://<your-deployment>.vercel.app
+# 1. provision a tenant (returns the tenant's api_key — store it)
+curl -s -X POST $BASE/api/v1/tenants \
+  -H "x-provisioning-secret: $PROVISIONING_SECRET" \
+  -H "content-type: application/json" -d '{"name":"Acme Corp"}'
+# 2. create a KEM key / 3. sign+verify / 4. read the audit log
+#    — all with the tenant api_key in the x-api-key header
+```
+
+A missing `PROVISIONING_SECRET` makes `POST /api/v1/tenants` return 403
+(FORBIDDEN) — this is by design: provisioning is impossible without it.
+
+### 6.2 Deploy mechanics
+
 - `docker-compose up --build` with `.env` from `.env.example` (set
   `PQC_MASTER_KEK_HEX`; optionally `PQC_DEMO_API_KEY`).
 - Migrations run automatically on first DB connection (`src/lib/db.ts`,

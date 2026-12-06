@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { tenantCreate } from "@/lib/tenancy";
 import { auditLog } from "@/lib/audit";
@@ -10,8 +11,12 @@ const CreateTenantSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const provisioningSecret = process.env.PROVISIONING_SECRET;
-    const presentedSecret = req.headers.get("x-provisioning-secret");
-    if (!provisioningSecret || presentedSecret !== provisioningSecret) {
+    const presentedSecret = req.headers.get("x-provisioning-secret") ?? "";
+    const secretsMatch =
+      !!provisioningSecret &&
+      presentedSecret.length === provisioningSecret.length &&
+      timingSafeEqual(Buffer.from(presentedSecret), Buffer.from(provisioningSecret));
+    if (!secretsMatch) {
       return NextResponse.json({ error: "Provisioning is restricted", code: "FORBIDDEN" }, { status: 403 });
     }
     const body = await req.json();

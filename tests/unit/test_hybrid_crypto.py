@@ -21,7 +21,7 @@ import pytest
 # Skip all tests gracefully if liboqs is not installed (CI without native libs)
 oqs = pytest.importorskip("oqs", reason="liboqs-python not installed — skipping PQC tests")
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "packages"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "reference", "packages"))
 from crypto_core import HybridCryptoEngine, HybridKeyBundle, PQC_BACKEND_AVAILABLE
 
 

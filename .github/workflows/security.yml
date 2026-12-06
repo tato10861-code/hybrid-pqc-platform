@@ -128,8 +128,8 @@ jobs:
       - name: Generate Python SBOM
         run: |
           pip install --quiet cyclonedx-bom
-          pip install --quiet -r apps/api-gateway/requirements.txt
-          python -m cyclonedx_py requirements apps/api-gateway/requirements.txt \
+          pip install --quiet -r reference/api-gateway/requirements.txt
+          python -m cyclonedx_py requirements reference/api-gateway/requirements.txt \
             --output-format JSON --output-file sbom-pypi.cdx.json
 
       - name: Upload SBOM artifacts

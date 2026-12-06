@@ -88,11 +88,11 @@ nginx buffer limits, payload caps, and documentation are configured accordingly.
 
 ```
 hybrid-pqc-platform/
-├── apps/
-│   └── api-gateway/        # FastAPI REFERENCE implementation (ADR-001)
-├── packages/
-│   ├── crypto_core/        # liboqs-based reference engine
-│   └── kms_adapter/        # Reference envelope key store
+├── src/                    # SYSTEM OF RECORD (ADR-001): Next.js 16 dashboard + API
+├── reference/              # Reference stack (ADR-001) — not a deployment target
+│   ├── api-gateway/        #   FastAPI in-memory gateway
+│   ├── packages/           #   liboqs reference engine (crypto_core, kms_adapter)
+│   └── web-dashboard/      #   reserved manifest stub
 ├── infra/
 │   ├── docker/             # Multi-stage Dockerfiles (liboqs from source)
 │   └── reverse-proxy/      # nginx config (PQC-tuned)
@@ -106,6 +106,7 @@ hybrid-pqc-platform/
 │   ├── API_SPEC.md         # Full REST API reference
 │   ├── OPERATIONS.md       # SLOs, KEK backup/rotation runbook, IR
 │   ├── adr/                # Architecture Decision Records (ADR-001..004)
+│   ├── SECURITY_REVIEW.md  # Internal security review (findings + status)
 │   └── HANDOVER_GUIDE.md   # Commercial readiness checklist
 ├── src/                    # SYSTEM OF RECORD (ADR-001): Next.js 16 dashboard + API
 │   ├── app/api/v1/         #   REST route handlers
@@ -133,7 +134,7 @@ TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm run t
 Python gateway (legacy reference implementation):
 
 ```bash
-pip install -r apps/api-gateway/requirements.txt
+pip install -r reference/api-gateway/requirements.txt
 
 # Unit tests (require liboqs 0.16.0 and liboqs-python 0.16.0.2)
 pytest tests/unit/ -v
