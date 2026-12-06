@@ -15,7 +15,8 @@ The Python/FastAPI stack is a reference/interop implementation — see
 Decision records: [ADR-001](adr/ADR-001-stack-unification.md) (stack roles),
 [ADR-002](adr/ADR-002-hybrid-suites-and-combiner.md) (crypto suites),
 [ADR-003](adr/ADR-003-identity-and-key-material.md) (key material & KEK),
-[ADR-004](adr/ADR-004-audit-hash-chain.md) (audit chain).
+[ADR-004](adr/ADR-004-audit-hash-chain.md) (audit chain),
+[ADR-005](adr/ADR-005-external-kms-migration.md) (external KMS/HSM migration).
 
 ---
 
@@ -276,10 +277,11 @@ claims.
 - [x] Tamper-evident audit hash chain (`auditVerifyChain`)
 - [x] Strict deserialization length checks on all PQC key material
 - [x] CI: SAST (CodeQL), secret scan (gitleaks), Trivy, SBOM (CycloneDX)
-- [ ] External KMS/HSM root (AWS KMS / Vault Transit) per ADR-003 roadmap
+- [ ] External KMS/HSM root (AWS KMS / Vault Transit) — migration plan: [ADR-005](adr/ADR-005-external-kms-migration.md)
 - [ ] TLS termination at nginx with PQC-hybrid certificates
 - [x] Shared per-tenant rate limiter (Postgres upsert counter, multi-instance safe)
 - [ ] Audit hash chain: serialize writers or upgrade to a Merkle-tree design (ADR-004)
 - [ ] Structured logging → SIEM; Prometheus metrics + Grafana dashboards
-- [ ] Automated key-rotation scheduler (per-tenant `rotation_interval_days`)
+- [x] Rotation intelligence: policy-driven default TTL, `GET /api/v1/keys/rotation-due`, exportable audit chain (`GET /api/v1/audit-log/export`)
+- [ ] Scheduled rotation executor (cron/queue consuming `rotation-due`)
 - [ ] External cryptographic review / penetration test

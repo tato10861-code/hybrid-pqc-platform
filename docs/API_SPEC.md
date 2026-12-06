@@ -223,6 +223,58 @@ Retrieve the immutable audit log for the authenticated tenant.
 
 **Logged actions:** `auth.failure`, `tenant.create`, `key.rotate`, `key.revoke`, `key.list`, `crypto.sign`, `crypto.verify`, `policy.update`
 
+#### `GET /api/v1/audit-log/export`
+
+Full audit export for the authenticated tenant, ascending order, with an
+independent chain-verification manifest. Capped at 10,000 events.
+
+**Response `200 OK`:**
+```json
+{
+  "format": "hybrid-pqc-audit-v1",
+  "tenant_id": "my-org",
+  "exported_at": "2026-01-15T10:00:00Z",
+  "chain_scope": "global",
+  "chain": { "valid": true, "checked": 1523, "broken_at": null },
+  "total": 42,
+  "events": [ { "event_id": "evt_...", "event_hash": "...", "prev_hash": "...", "...": "..." } ]
+}
+```
+
+The exported events include `event_hash` and `prev_hash`, so an external
+reviewer can recompute and verify the chain without platform access.
+`chain` reports the status of the platform-wide chain (chains interleave
+tenants by design).
+
+---
+
+### Rotation Intelligence
+
+#### `GET /api/v1/keys/rotation-due`
+
+Lists active keys that are expired or older than the tenant policy's
+`rotation_interval_days`.
+
+**Response `200 OK`:**
+```json
+{
+  "items": [
+    {
+      "key_id": "key_...",
+      "key_type": "kem",
+      "state": "active",
+      "created_at": "2025-10-15T10:00:00Z",
+      "expires_at": "2026-01-15T10:00:00Z"
+    }
+  ],
+  "total": 1,
+  "rotation_interval_days": 90
+}
+```
+
+New keys created without an explicit `ttl_days` automatically inherit the
+tenant policy's `rotation_interval_days` as their TTL.
+
 ---
 
 ### Health
