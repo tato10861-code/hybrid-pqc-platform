@@ -45,7 +45,7 @@ Services:
 - API Gateway: http://localhost:8000/docs (Swagger UI)
 - Reverse Proxy: http://localhost:8080
 
-Demo API key: `pqc_live_demo_key_readonly_1234` (tenant `tenant_demo`, read-only)
+Demo API key: set `PQC_DEMO_API_KEY` to enable the read-only demo tenant `tenant_demo`. No demo credential ships in the source or in release artifacts.
 
 ---
 

@@ -17,7 +17,9 @@ export type Tenant = {
   read_only: boolean;
 };
 
-const DEMO_API_KEY = "pqc_live_demo_key_readonly_1234";
+// Demo tenant is enabled only when PQC_DEMO_API_KEY is explicitly configured;
+// no demo credential ships in the source or in production builds.
+const DEMO_API_KEY = process.env.PQC_DEMO_API_KEY ?? "";
 const DEMO: Tenant = {
   tenant_id: "tenant_demo",
   name: "Demo Organization",
@@ -60,7 +62,7 @@ export async function tenantCreate(name: string): Promise<{ tenant: Tenant; apiK
 
 export async function tenantFromApiKey(apiKey: string): Promise<Tenant | null> {
   const digest = hashApiKey(apiKey);
-  if (digest === hashApiKey(DEMO_API_KEY)) return DEMO;
+  if (DEMO_API_KEY && digest === hashApiKey(DEMO_API_KEY)) return DEMO;
 
   const sql = await db();
   if (!sql) return memoryTenants.get(digest) ?? null;

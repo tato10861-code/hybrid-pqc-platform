@@ -60,9 +60,12 @@ app.add_middleware(
 _POLICIES: dict[str, dict] = {}
 _KEYS: dict[str, list] = {}           # tenant_id → [key_record, ...]
 _AUDIT: list[dict] = []
-_TENANTS: dict[str, str] = {          # api_key_hash → tenant_id (documented read-only demo key)
-    hashlib.sha256(b"pqc_live_demo_key_readonly_1234").hexdigest(): "tenant_demo"
-}
+_TENANTS: dict[str, str] = {}        # api_key_hash → tenant_id
+
+# Demo tenant is enabled only when PQC_DEMO_API_KEY is explicitly configured.
+_demo_api_key = os.environ.get("PQC_DEMO_API_KEY", "").strip()
+if _demo_api_key:
+    _TENANTS[hashlib.sha256(_demo_api_key.encode()).hexdigest()] = "tenant_demo"
 
 # ---------------------------------------------------------------------------
 # Auth

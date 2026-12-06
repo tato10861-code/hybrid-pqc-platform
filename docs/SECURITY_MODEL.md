@@ -94,7 +94,19 @@ Every security-relevant event is recorded in the immutable audit log:
 | `crypto.verify` | Verification operation |
 | `policy.update` | Crypto policy changed |
 
-Log entries include: `event_id`, `tenant_id`, `action`, `resource_id`, `outcome`, `timestamp`. **Raw API keys are never stored in audit events** — only the action and its context.
+Log entries include: `event_id`, `tenant_id`, `action`, `resource_id`, `outcome`, `timestamp`, `event_hash`, `prev_hash`. **Raw API keys are never stored in audit events** — only the action and its context.
+
+### Tamper-Evident Hash Chain
+
+Each audit event is chained to its predecessor:
+
+```
+event_hash = SHA-256(prev_hash || canonical_json(event))
+```
+
+`auditVerifyChain()` recomputes the full chain and reports the first broken link, so any deletion or modification of a historical event is detectable. Single-writer semantics are assumed; a serialized writer (or a Merkle-tree design) is required for high-concurrency production deployments.
+
+The demo tenant (`tenant_demo`) is enabled only when `PQC_DEMO_API_KEY` is explicitly configured — no demo credential ships in the source, CI, or release artifacts.
 
 ---
 

@@ -23,6 +23,7 @@ This platform provides a production-ready hybrid cryptographic foundation that o
 ```bash
 git clone https://github.com/tato10861-code/hybrid-pqc-platform.git
 cd hybrid-pqc-platform
+cp .env.example .env   # set PQC_MASTER_KEK_HEX (openssl rand -hex 32) and PQC_DEMO_API_KEY
 docker-compose up --build
 ```
 
@@ -32,7 +33,7 @@ docker-compose up --build
 | API Gateway | http://localhost:8000/docs | FastAPI Swagger UI |
 | Reverse Proxy | http://localhost:8080 | nginx (PQC-tuned) |
 
-**Demo API key:** `pqc_live_demo_key_readonly_1234` (tenant `tenant_demo`, read-only)
+**Demo tenant:** enabled only when `PQC_DEMO_API_KEY` is set in your environment (see `.env.example`). No demo credential is embedded in the source or in production builds.
 
 ---
 
@@ -153,8 +154,10 @@ python tests/benchmarks/benchmark_handshake.py
 | Private keys never in API responses | `kmsRedactedView()` strips all private fields |
 | Private keys encrypted at rest | AES-256-GCM sealed under `PQC_MASTER_KEK_HEX`; fails closed in production if unset |
 | API keys hashed, never stored raw | SHA-256 before any persistence or logging |
-| Per-tenant rate limit, shared across instances (Postgres counter) | `PQC_CORS_ORIGINS` (default `http://localhost:3000`) |
-| Immutable audit log | Append-only, all security events captured |
+| Per-tenant rate limit, shared across instances (Postgres counter) | enforced in `tenancy` |
+| CORS restricted to configured origins | `PQC_CORS_ORIGINS` (default `http://localhost:3000`) |
+| No demo credentials in source | Demo tenant requires explicit `PQC_DEMO_API_KEY` configuration |
+| Tamper-evident audit log | Append-only with SHA-256 hash chain (`prev_hash` → `event_hash`) |
 | PQC size constraints respected | nginx buffers, payload limits all configured |
 
 **Full security model:** [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md)

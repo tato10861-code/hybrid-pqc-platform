@@ -57,9 +57,13 @@ async function migrate(h: Handle): Promise<void> {
         source_ip TEXT,
         user_agent TEXT,
         timestamp TIMESTAMPTZ NOT NULL,
-        details JSONB NOT NULL DEFAULT '{}'::jsonb
+        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        event_hash TEXT,
+        prev_hash TEXT
       )`;
   await h`CREATE INDEX IF NOT EXISTS pqc_audit_tenant_idx ON pqc_audit_log (tenant_id, timestamp DESC)`;
+  await h`ALTER TABLE pqc_audit_log ADD COLUMN IF NOT EXISTS event_hash TEXT`;
+  await h`ALTER TABLE pqc_audit_log ADD COLUMN IF NOT EXISTS prev_hash TEXT`;
   await h`CREATE TABLE IF NOT EXISTS pqc_rate_limits (
     tenant_id TEXT PRIMARY KEY,
     window_start TIMESTAMPTZ NOT NULL,

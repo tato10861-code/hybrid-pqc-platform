@@ -5,7 +5,7 @@
 
 import { createHash } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
-import { db } from "@/lib/db";
+import { db } from "../db.ts";
 
 export type AuditAction =
   | "key.create"
@@ -34,41 +34,115 @@ export type AuditEntry = {
   user_agent: string | null;
   timestamp: string;
   details: Record<string, string | number | boolean>;
+  event_hash: string | null;
+  prev_hash: string | null;
 };
 
-type AuditInput = Omit<AuditEntry, "event_id" | "timestamp" | "actor_id"> & {
+type AuditInput = Omit<
+  AuditEntry,
+  "event_id" | "timestamp" | "actor_id" | "event_hash" | "prev_hash" | "source_ip" | "user_agent"
+> & {
+  source_ip?: string | null;
+  user_agent?: string | null;
   api_key?: string;
   actor_id?: string | null;
 };
 
 const memoryLog: AuditEntry[] = [];
 const MEMORY_CAP = 10_000;
+let memoryLastHash: string | null = null;
 
 function actorFromApiKey(apiKey: string): string {
   return `sha256:${createHash("sha256").update(apiKey).digest("hex").slice(0, 16)}`;
+}
+
+function canonicalEvent(event: AuditEntry): string {
+  return JSON.stringify({
+    event_id: event.event_id,
+    tenant_id: event.tenant_id,
+    actor_id: event.actor_id,
+    action: event.action,
+    resource_id: event.resource_id,
+    outcome: event.outcome,
+    source_ip: event.source_ip,
+    user_agent: event.user_agent,
+    timestamp: event.timestamp,
+    details: event.details,
+  });
+}
+
+function computeEventHash(prevHash: string | null, event: AuditEntry): string {
+  return createHash("sha256")
+    .update(prevHash ?? "")
+    .update("|")
+    .update(canonicalEvent(event))
+    .digest("hex");
 }
 
 export async function auditLog(entry: AuditInput): Promise<AuditEntry> {
   const { api_key, actor_id = null, ...rest } = entry;
   const event: AuditEntry = {
     ...rest,
+    source_ip: rest.source_ip ?? null,
+    user_agent: rest.user_agent ?? null,
     event_id: `evt_${uuidv4().replace(/-/g, "").slice(0, 20)}`,
     actor_id: api_key ? actorFromApiKey(api_key) : actor_id,
     timestamp: new Date().toISOString(),
+    event_hash: null,
+    prev_hash: null,
   };
 
   const sql = await db();
   if (!sql) {
+    event.prev_hash = memoryLastHash;
+    event.event_hash = computeEventHash(memoryLastHash, event);
+    memoryLastHash = event.event_hash;
     memoryLog.push(event);
     if (memoryLog.length > MEMORY_CAP) memoryLog.shift();
     return event;
   }
+  const [last] = await sql`SELECT event_hash FROM pqc_audit_log
+    WHERE event_hash IS NOT NULL
+    ORDER BY timestamp DESC, event_id DESC LIMIT 1`;
+  const prevHash = (last?.event_hash as string | undefined) ?? null;
+  event.prev_hash = prevHash;
+  event.event_hash = computeEventHash(prevHash, event);
   await sql`INSERT INTO pqc_audit_log
-    (event_id, tenant_id, actor_id, action, resource_id, outcome, source_ip, user_agent, timestamp, details)
+    (event_id, tenant_id, actor_id, action, resource_id, outcome, source_ip, user_agent, timestamp, details,
+      event_hash, prev_hash)
     VALUES (${event.event_id}, ${event.tenant_id}, ${event.actor_id}, ${event.action}, ${event.resource_id},
       ${event.outcome}, ${event.source_ip}, ${event.user_agent}, ${event.timestamp}::timestamptz,
-      ${JSON.stringify(event.details)}::jsonb)`;
+      ${JSON.stringify(event.details)}::jsonb, ${event.event_hash}, ${event.prev_hash})`;
   return event;
+}
+
+export async function auditVerifyChain(): Promise<{
+  valid: boolean;
+  checked: number;
+  broken_at: string | null;
+}> {
+  const sql = await db();
+  if (!sql) {
+    let prev: string | null = null;
+    for (const e of memoryLog) {
+      if (e.prev_hash !== prev || e.event_hash !== computeEventHash(prev, e)) {
+        return { valid: false, checked: 0, broken_at: e.event_id };
+      }
+      prev = e.event_hash;
+    }
+    return { valid: true, checked: memoryLog.length, broken_at: null };
+  }
+
+  const rows = await sql`SELECT * FROM pqc_audit_log ORDER BY timestamp ASC, event_id ASC`;
+  let prev: string | null = null;
+  for (const row of rows) {
+    const e = fromRow(row);
+    if (e.prev_hash !== prev || !e.event_hash || e.event_hash !== computeEventHash(prev, e)) {
+      return { valid: false, checked: 0, broken_at: e.event_id };
+    }
+    prev = e.event_hash;
+  }
+  return { valid: true, checked: rows.length, broken_at: null };
 }
 
 function fromRow(r: Record<string, unknown>): AuditEntry {
@@ -83,6 +157,8 @@ function fromRow(r: Record<string, unknown>): AuditEntry {
     user_agent: (r.user_agent as string | null) ?? null,
     timestamp: new Date(r.timestamp as string).toISOString(),
     details: (r.details ?? {}) as AuditEntry["details"],
+    event_hash: (r.event_hash as string | null) ?? null,
+    prev_hash: (r.prev_hash as string | null) ?? null,
   };
 }
 
