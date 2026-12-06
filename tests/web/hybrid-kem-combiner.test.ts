@@ -10,7 +10,7 @@ import {
 type CombinerVector = {
   label: string;
   inputs: Record<"ss_x25519" | "ss_mlkem" | "ek_x25519" | "ek_mlkem", string>;
-  expected: { shared_secret: string };
+  expected: { expected_output: string };
 };
 
 const vector = JSON.parse(
@@ -28,7 +28,7 @@ test("hybrid KEM combiner matches the shared v1 vector", () => {
     hex(vector.inputs.ek_x25519),
     hex(vector.inputs.ek_mlkem),
   );
-  assert.equal(Buffer.from(result).toString("hex"), vector.expected.shared_secret);
+  assert.equal(Buffer.from(result).toString("hex"), vector.expected.expected_output);
 });
 
 test("hybrid KEM combiner rejects malformed component lengths", () => {

@@ -25,7 +25,7 @@ def test_hybrid_kem_combiner_matches_shared_vector() -> None:
 
     result = combine_hybrid_kem_shared_secrets(**inputs)
 
-    assert result.hex() == vector["expected"]["shared_secret"]
+    assert result.hex() == vector["expected"]["expected_output"]
 
 
 def test_hybrid_kem_combiner_rejects_malformed_lengths() -> None:
