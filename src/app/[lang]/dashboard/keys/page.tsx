@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 
 import { API_KEY } from "@/lib/client-api";
+import { useI18n } from "@/i18n/provider";
 
 type KeyVersion = {
   key_id: string;
@@ -28,6 +29,7 @@ const SUITE_LABELS: Record<string, string> = {
 };
 
 export default function KeysPage() {
+  const { locale, t } = useI18n();
   const [keys, setKeys] = useState<KeyVersion[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -68,7 +70,7 @@ export default function KeysPage() {
       headers: { "x-api-key": API_KEY, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!res.ok) setActionError((await res.json().catch(() => null))?.error ?? "Key creation failed");
+    if (!res.ok) setActionError((await res.json().catch(() => null))?.error ?? t.keys.createFailed);
     fetchKeys();
     setCreating(false);
   }
@@ -81,7 +83,7 @@ export default function KeysPage() {
       headers: { "x-api-key": API_KEY, "content-type": "application/json" },
       body: JSON.stringify({ key_id: keyId }),
     });
-    if (!res.ok) setActionError((await res.json().catch(() => null))?.error ?? "Key rotation failed");
+    if (!res.ok) setActionError((await res.json().catch(() => null))?.error ?? t.keys.rotateFailed);
     fetchKeys();
     setRotating(null);
   }
@@ -89,8 +91,8 @@ export default function KeysPage() {
   return (
     <div>
       <div style={{ marginBottom: 32 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 8px" }}>Key Management</h1>
-        <p style={{ color: "#64748b", margin: 0, fontSize: 14 }}>Generate, rotate, and revoke hybrid PQC key pairs. Keys never leave the KMS in plaintext.</p>
+        <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 8px" }}>{t.keys.title}</h1>
+        <p style={{ color: "#64748b", margin: 0, fontSize: 14 }}>{t.keys.subtitle}</p>
       </div>
 
       {dueCount !== null && dueCount > 0 && (
@@ -101,7 +103,7 @@ export default function KeysPage() {
 
       {readOnly && (
         <div role="status" style={{ background: "#2a1f0a", border: "1px solid #b45309", color: "#fcd34d", borderRadius: 10, padding: "12px 16px", marginBottom: 20, fontSize: 14 }}>
-          This tenant is <strong>read-only</strong>: key generation, rotation, and revocation are disabled. Full tenants with write access are provisioned via <code style={{ fontFamily: "monospace" }}>POST /api/v1/tenants</code> using the <code style={{ fontFamily: "monospace" }}>x-provisioning-secret</code> header.
+          {t.keys.readOnlyBefore} <strong>{t.keys.readOnlyStrong}</strong>{t.keys.readOnlyAfter} <code style={{ fontFamily: "monospace" }}>POST /api/v1/tenants</code> {t.keys.readOnlyUsing} <code style={{ fontFamily: "monospace" }}>{t.keys.readOnlyHeader}</code> {t.keys.readOnlyEnd}
         </div>
       )}
 
@@ -113,10 +115,10 @@ export default function KeysPage() {
 
       {/* Create key panel */}
       <div style={{ background: "#0c1526", border: "1px solid #1a2d4a", borderRadius: 16, padding: "24px", marginBottom: 28 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 20 }}>Generate New Key Pair</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 20 }}>{t.keys.createTitle}</h2>
         <div style={{ display: "flex", gap: 16, alignItems: "flex-end", flexWrap: "wrap" }}>
           <div>
-            <label style={{ fontSize: 12, color: "#94a3b8", display: "block", marginBottom: 6, fontWeight: 600 }}>KEY TYPE</label>
+            <label style={{ fontSize: 12, color: "#94a3b8", display: "block", marginBottom: 6, fontWeight: 600 }}>{t.keys.keyType}</label>
             <select
               value={form.key_type}
               onChange={(e) => {
@@ -125,19 +127,19 @@ export default function KeysPage() {
               }}
               style={{ background: "#080f20", border: "1px solid #1a2d4a", color: "#e2e8f0", padding: "10px 14px", borderRadius: 8, fontSize: 14, minWidth: 160 }}
             >
-              <option value="kem">Key Encapsulation (KEM)</option>
-              <option value="sig">Digital Signature (SIG)</option>
+              <option value="kem">{t.keys.kemOption}</option>
+              <option value="sig">{t.keys.sigOption}</option>
             </select>
           </div>
           <div>
-            <label style={{ fontSize: 12, color: "#94a3b8", display: "block", marginBottom: 6, fontWeight: 600 }}>ALGORITHM SUITE</label>
+            <label style={{ fontSize: 12, color: "#94a3b8", display: "block", marginBottom: 6, fontWeight: 600 }}>{t.keys.suite}</label>
             <select
               value={form.algo_suite}
               onChange={(e) => setForm((f) => ({ ...f, algo_suite: e.target.value }))}
               style={{ background: "#080f20", border: "1px solid #1a2d4a", color: "#e2e8f0", padding: "10px 14px", borderRadius: 8, fontSize: 14, minWidth: 280 }}
             >
-              {form.key_type === "kem" && <option value="hybrid-kem-x25519-mlkem768">X25519 + ML-KEM-768 (FIPS 203)</option>}
-              {form.key_type === "sig" && <option value="hybrid-sig-ed25519-mldsa65">Ed25519 + ML-DSA-65 (FIPS 204)</option>}
+              {form.key_type === "kem" && <option value="hybrid-kem-x25519-mlkem768">{t.keys.kemSuite}</option>}
+              {form.key_type === "sig" && <option value="hybrid-sig-ed25519-mldsa65">{t.keys.sigSuite}</option>}
             </select>
           </div>
           <button
@@ -145,24 +147,24 @@ export default function KeysPage() {
             disabled={creating || readOnly}
             style={{ background: "#3b82f6", color: "white", border: "none", padding: "10px 24px", borderRadius: 8, fontWeight: 700, fontSize: 14, cursor: creating || readOnly ? "not-allowed" : "pointer", opacity: creating || readOnly ? 0.5 : 1 }}
           >
-            {creating ? "Generating…" : "⚡ Generate Key Pair"}
+            {creating ? t.keys.generating : t.keys.generate}
           </button>
         </div>
         <div style={{ marginTop: 16, fontSize: 12, color: "#64748b" }}>
           {readOnly
-            ? "Write operations are disabled for this read-only tenant."
-            : "Keys are generated server-side. Private keys are envelope-encrypted and never exposed via API."}
+            ? t.keys.readOnlyHint
+            : t.keys.serverHint}
         </div>
       </div>
 
       {/* Keys table */}
       {loading ? (
-        <div style={{ textAlign: "center", color: "#64748b", padding: "48px 0" }}>Loading keys…</div>
+        <div style={{ textAlign: "center", color: "#64748b", padding: "48px 0" }}>{t.keys.loading}</div>
       ) : keys.length === 0 ? (
         <div style={{ textAlign: "center", padding: "64px 0", background: "#0c1526", border: "1px solid #1a2d4a", borderRadius: 16 }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>🔑</div>
-          <div style={{ color: "#94a3b8", fontSize: 16, marginBottom: 8 }}>No keys yet</div>
-          <div style={{ color: "#64748b", fontSize: 14 }}>Generate your first hybrid PQC key pair above</div>
+          <div style={{ color: "#94a3b8", fontSize: 16, marginBottom: 8 }}>{t.keys.emptyTitle}</div>
+          <div style={{ color: "#64748b", fontSize: 14 }}>{t.keys.emptyHint}</div>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -174,15 +176,15 @@ export default function KeysPage() {
                     <span style={{ fontSize: 18 }}>{kv.key_type === "kem" ? "🔐" : "✍️"}</span>
                     <span style={{ fontFamily: "monospace", fontSize: 13, color: "#0ea5e9", fontWeight: 600 }}>{kv.key_id}</span>
                     <span style={{ background: `${STATE_COLORS[kv.state]}18`, color: STATE_COLORS[kv.state], border: `1px solid ${STATE_COLORS[kv.state]}40`, fontSize: 11, padding: "2px 10px", borderRadius: 100, fontWeight: 700 }}>
-                      {kv.state.replace("_", " ").toUpperCase()}
+                      {t.keys.states[kv.state] ?? kv.state}
                     </span>
                   </div>
                   <div style={{ fontSize: 13, color: "#94a3b8", marginBottom: 6 }}>
                     {SUITE_LABELS[kv.algo_suite] ?? kv.algo_suite}
                   </div>
                   <div style={{ fontSize: 12, color: "#64748b" }}>
-                    Created: {new Date(kv.created_at).toLocaleString()}
-                    {kv.expires_at && ` · Expires: ${new Date(kv.expires_at).toLocaleString()}`}
+                    {t.keys.created}: {new Date(kv.created_at).toLocaleString(locale)}
+                    {kv.expires_at && ` · ${t.keys.expires}: ${new Date(kv.expires_at).toLocaleString(locale)}`}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -192,14 +194,14 @@ export default function KeysPage() {
                       disabled={rotating === kv.key_id || readOnly}
                       style={{ background: "#0a1628", border: "1px solid #f59e0b40", color: "#f59e0b", padding: "8px 16px", borderRadius: 8, fontSize: 13, cursor: rotating === kv.key_id || readOnly ? "not-allowed" : "pointer", fontWeight: 600, opacity: readOnly ? 0.5 : 1 }}
                     >
-                      {rotating === kv.key_id ? "Rotating…" : "↻ Rotate"}
+                      {rotating === kv.key_id ? t.keys.rotating : t.keys.rotate}
                     </button>
                   )}
                 </div>
               </div>
               {/* Public key preview */}
               <div style={{ marginTop: 14, padding: "10px 14px", background: "#080f20", borderRadius: 8, border: "1px solid #1a2d4a" }}>
-                <div style={{ fontSize: 11, color: "#64748b", marginBottom: 4, fontWeight: 600 }}>PUBLIC KEY (base64url)</div>
+                <div style={{ fontSize: 11, color: "#64748b", marginBottom: 4, fontWeight: 600 }}>{t.keys.publicKey}</div>
                 <div style={{ fontFamily: "monospace", fontSize: 11, color: "#94a3b8", wordBreak: "break-all", maxHeight: 40, overflow: "hidden" }}>
                   {kv.public_key.slice(0, 120)}…
                 </div>

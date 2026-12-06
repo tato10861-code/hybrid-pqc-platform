@@ -1,0 +1,46 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.800
+PQC Forge es una plataforma empresarial de criptografía poscuántica híbrida. Aquí se explica cómo funciona y por qué importa ahora.
+
+2
+00:00:07.000 --> 00:00:15.800
+Los adversarios pueden registrar el tráfico cifrado hoy y descifrarlo más adelante, cuando exista un ordenador cuántico relevante para la criptografía. Los datos de gran valor a largo plazo ya están en riesgo.
+
+3
+00:00:16.000 --> 00:00:25.800
+PQC Forge combina los estándares del NIST ML-KEM-768 para el intercambio de claves y ML-DSA-65 para las firmas, con los algoritmos clásicos probados X25519 y Ed25519. El diseño híbrido se mantiene seguro mientras una de las dos familias no esté comprometida.
+
+4
+00:00:26.000 --> 00:00:33.800
+La plataforma ofrece a desarrolladores y equipos de seguridad una única API para el intercambio de claves, la firma y la gestión del ciclo de vida de las claves.
+
+5
+00:00:34.000 --> 00:00:43.800
+Cada solicitud se autentica para un inquilino, tiene límite de tasa y queda auditada. Las claves privadas se protegen con AES-256-GCM antes de llegar a la base de datos.
+
+6
+00:00:44.000 --> 00:00:52.800
+Las claves siguen un ciclo de vida gestionado. La rotación emite el reemplazo antes de degradar la clave anterior, y la revocación bloquea de inmediato el acceso a la clave privada.
+
+7
+00:00:53.000 --> 00:01:02.800
+La seguridad está integrada en el diseño. Las claves privadas se cifran en reposo, las claves API solo se almacenan como resúmenes con clave y el material privado nunca se devuelve por la API. Cada registro está vinculado a su inquilino, y la producción falla de forma segura cuando falta un secreto obligatorio.
+
+8
+00:01:03.000 --> 00:01:12.800
+La integración son unas pocas llamadas REST. Aquí, una firma se verifica y un mensaje manipulado se rechaza.
+
+9
+00:01:13.000 --> 00:01:21.800
+La calidad de ingeniería se mide de forma continua. Las suites de pruebas unitarias, de base de datos y poscuánticas, el análisis estático, el escaneo de contenedores y las listas de materiales de software (SBOM) se ejecutan en CI en cada cambio.
+
+10
+00:01:22.000 --> 00:01:31.800
+Somos transparentes sobre nuestra situación. La plataforma principal está construida y probada. Siguientes pasos: una revisión de seguridad independiente, una gestión de claves de producción reforzada y un camino claro hacia la validación por terceros. No declaramos ninguna certificación hasta haberla obtenido.
+
+11
+00:01:32.000 --> 00:01:37.800
+Explore hoy la plataforma, el código y la documentación.
+

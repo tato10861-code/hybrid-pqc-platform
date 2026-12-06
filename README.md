@@ -138,6 +138,15 @@ hybrid-pqc-platform/
 
 ---
 
+## Localization
+
+The web platform is available in English (default, unprefixed URLs such as `/dashboard/keys`) and Arabic (`/ar/...`, right-to-left). Switching language is optional and available from every page.
+
+- Dictionaries: `src/i18n/en.ts` is the source of truth; `src/i18n/ar.ts` must implement the same shape (TypeScript enforces this).
+- Routes: pages live under `src/app/[lang]/`; `src/proxy.ts` serves English at unprefixed URLs.
+- Adding a language: add its code to `src/i18n/config.ts`, create a dictionary file, and add a caption file under `public/video/` if the overview video needs subtitles.
+- API responses and developer code samples remain in English by design.
+
 ## Running Tests
 
 Web platform (Next.js, TypeScript):

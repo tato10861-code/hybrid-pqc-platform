@@ -1,15 +1,8 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { requireWritable, withAuth } from "@/lib/api-auth";
 import { kmsCreateKey, kmsListKeys, kmsRedactedView } from "@/lib/kms/key-store";
+import { CreateKeySchema } from "@/lib/kms/key-request";
 import { auditLog } from "@/lib/audit";
-
-const CreateKeySchema = z.object({
-  key_type: z.enum(["kem", "sig"]),
-  algo_suite: z.enum(["hybrid-kem-x25519-mlkem768", "hybrid-sig-ed25519-mldsa65"]),
-  ttl_days: z.number().min(1).max(3650).optional(),
-  metadata: z.record(z.string(), z.string()).optional(),
-});
 
 export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
   const denied = requireWritable(tenant);

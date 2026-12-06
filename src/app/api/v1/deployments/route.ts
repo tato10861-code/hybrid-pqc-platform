@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
-import { withAuth } from "@/lib/api-auth";
 
 const VERCEL_TOKEN = process.env.VERCEL_TOKEN;
 const VERCEL_PROJECT_ID = process.env.VERCEL_PROJECT_ID;
 const VERCEL_ORG_ID = process.env.VERCEL_ORG_ID;
 
-
-export const GET = withAuth(async () => {
+/**
+ * Deployment telemetry is intentionally read-only and contains only public
+ * build metadata. Keep this endpoint unauthenticated so the dashboard's
+ * status page remains usable before a tenant/demo API key is configured.
+ * Key material, tenant data, crypto operations, and audit data remain behind
+ * withAuth on their respective endpoints.
+ */
+export async function GET() {
   if (!VERCEL_TOKEN || !VERCEL_PROJECT_ID) {
     try {
       const res = await fetch("https://api.github.com/repos/tato10861-code/hybrid-pqc-platform/commits?per_page=1", {
@@ -83,4 +88,4 @@ export const GET = withAuth(async () => {
   } catch {
     return NextResponse.json({ error: "Unable to load deployment telemetry" }, { status: 502 });
   }
-});
+}
