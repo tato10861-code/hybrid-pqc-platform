@@ -4,7 +4,7 @@
  * Per IETF draft-ounsworth-cfrg-kem-combiners
  */
 
-import { ml_kem768 as mlKem768 } from "@noble/post-quantum/ml-kem.js";
+import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { x25519 } from "@noble/curves/ed25519.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -53,7 +53,7 @@ function combineSharedSecrets(
 export function hybridKemGenerateKeyPair(): HybridKEMKeyPair {
   const x25519Priv = randomBytes(32);
   const x25519Pub = x25519.getPublicKey(x25519Priv);
-  const { publicKey: mlKemPub, secretKey: mlKemSk } = mlKem768.keygen();
+  const { publicKey: mlKemPub, secretKey: mlKemSk } = ml_kem768.keygen();
 
   return {
     publicKey: { x25519: x25519Pub, mlKem: mlKemPub },
@@ -69,7 +69,7 @@ export function hybridKemEncapsulate(recipientPub: HybridKEMPublicKey): {
   const ephemeralX25519Pub = x25519.getPublicKey(ephemeralX25519Priv);
   const ssX25519 = x25519.getSharedSecret(ephemeralX25519Priv, recipientPub.x25519);
 
-  const { cipherText: mlKemCt, sharedSecret: ssMlKem } = mlKem768.encapsulate(recipientPub.mlKem);
+  const { cipherText: mlKemCt, sharedSecret: ssMlKem } = ml_kem768.encapsulate(recipientPub.mlKem);
 
   const sharedSecret = combineSharedSecrets(
     ssX25519, ssMlKem,
@@ -91,7 +91,7 @@ export function hybridKemDecapsulate(
     recipientSk.x25519,
     ciphertext.x25519EphemeralPub
   );
-  const ssMlKem = mlKem768.decapsulate(ciphertext.mlKemCt, recipientSk.mlKem);
+  const ssMlKem = ml_kem768.decapsulate(ciphertext.mlKemCt, recipientSk.mlKem);
 
   return combineSharedSecrets(
     ssX25519, ssMlKem,
@@ -115,7 +115,6 @@ export function serializePrivateKey(sk: HybridKEMPrivateKey): string {
 
 export function deserializePublicKey(encoded: string): HybridKEMPublicKey {
   const buf = Buffer.from(encoded, "base64url");
-  if (buf.length !== 32 + 1184) throw new Error("Invalid ML-KEM-768 public key length");
   return {
     x25519: buf.subarray(0, 32),
     mlKem: buf.subarray(32),
@@ -124,7 +123,6 @@ export function deserializePublicKey(encoded: string): HybridKEMPublicKey {
 
 export function deserializePrivateKey(encoded: string): HybridKEMPrivateKey {
   const buf = Buffer.from(encoded, "base64url");
-  if (buf.length !== 32 + 2400) throw new Error("Invalid ML-KEM-768 private key length");
   return {
     x25519: buf.subarray(0, 32),
     mlKem: buf.subarray(32),

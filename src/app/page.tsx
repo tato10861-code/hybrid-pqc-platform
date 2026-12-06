@@ -59,7 +59,7 @@ export default function LandingPage() {
           </div>
           <div style={{ display: "flex", gap: 24, alignItems: "center" }}>
             <Link href="/docs" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 14 }}>Docs</Link>
-            <Link href="/dashboard" style={{ background: "#3b82f6", color: "white", padding: "8px 20px", borderRadius: 8, textDecoration: "none", fontSize: 14, fontWeight: 600 }}>Dashboard →</Link>
+            <Link href="/keys" style={{ background: "#3b82f6", color: "white", padding: "8px 20px", borderRadius: 8, textDecoration: "none", fontSize: 14, fontWeight: 600 }}>Dashboard →</Link>
           </div>
         </div>
       </nav>
@@ -80,7 +80,7 @@ export default function LandingPage() {
           Enterprise-grade hybrid PQC platform. Protect your data against quantum adversaries today with ML-KEM-768 + ML-DSA-65 — the new NIST standards.
         </p>
         <div style={{ display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap" }}>
-          <Link href="/dashboard" style={{ background: "#3b82f6", color: "white", padding: "14px 32px", borderRadius: 10, textDecoration: "none", fontWeight: 700, fontSize: 16 }}>
+          <Link href="/keys" style={{ background: "#3b82f6", color: "white", padding: "14px 32px", borderRadius: 10, textDecoration: "none", fontWeight: 700, fontSize: 16 }}>
             Open Dashboard →
           </Link>
           <Link href="/api/health" style={{ background: "#0c1526", color: "#e2e8f0", padding: "14px 32px", borderRadius: 10, textDecoration: "none", fontWeight: 600, fontSize: 16, border: "1px solid #1a2d4a" }}>

@@ -1,16 +1,16 @@
 # API Specification — Hybrid PQC Enterprise Platform
 
 **Version:** 1.0.0  
-**Base URL:** `https://your-domain.com` (production) | `http://localhost:8080` (local Compose proxy)
+**Base URL:** `https://your-domain.com` (production) | `http://localhost:8000` (local)  
 **Authentication:** `X-API-Key: pqc_live_<key>` header on all `/api/v1/*` endpoints
 
 ---
 
 ## Authentication
 
-All protected `/api/v1/` endpoints require an `X-API-Key` header. Tenant keys are provisioned by an operator via `POST /api/v1/tenants` using the server-side provisioning secret.
+All `/api/v1/` endpoints require an `X-API-Key` header. Keys are provisioned via `POST /api/v1/tenants`.
 
-**Development demo key:** `pqc_live_demo_key_readonly_1234` (tenant: `tenant_demo`). Never use it outside local/demo environments.
+**Demo key (read-only):** `pqc_live_demo_key_readonly_1234` (tenant: `tenant_demo`)
 
 | HTTP Status | Meaning |
 |-------------|---------|
@@ -28,28 +28,23 @@ All protected `/api/v1/` endpoints require an `X-API-Key` header. Tenant keys ar
 
 #### `POST /api/v1/tenants`
 
-Register a new tenant and generate an API key. This operator-only endpoint requires the `X-Provisioning-Secret` header and does not accept a caller-supplied API key.
-
-**Required header:** `X-Provisioning-Secret: <PROVISIONING_SECRET>`
+Register a new tenant and API key. No authentication required.
 
 **Request:**
 ```json
 {
-  "name": "my-org"
+  "tenant_id": "my-org",
+  "api_key": "pqc_live_my_secret_key"
 }
 ```
 
 **Response `201 Created`:**
 ```json
 {
-  "tenant_id": "tenant_<id>",
-  "name": "my-org",
-  "api_key": "pqc_live_<random-value>",
+  "tenant_id": "my-org",
   "status": "provisioned"
 }
 ```
-
-The generated API key is returned once. Store it in a secrets manager; the service stores only its SHA-256 lookup hash.
 
 ---
 

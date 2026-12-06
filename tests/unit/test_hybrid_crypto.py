@@ -18,14 +18,7 @@ import sys
 
 import pytest
 
-# Skip all tests gracefully if liboqs is not installed or ABI-mismatched
-try:
-    import oqs  # noqa: F401
-except (ImportError, AttributeError, OSError) as _oqs_err:
-    pytest.skip(
-        f"liboqs-python not available or ABI mismatch: {_oqs_err}",
-        allow_module_level=True,
-    )
+# Skip all tests gracefully if liboqs is not installed (CI without native libs)
 oqs = pytest.importorskip("oqs", reason="liboqs-python not installed — skipping PQC tests")
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "packages"))

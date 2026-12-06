@@ -4,13 +4,11 @@ services:
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.web
-    expose:
-      - "3000"
+    ports:
+      - "3000:3000"
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=/api
-      - PQC_MASTER_KEK_HEX=${PQC_MASTER_KEK_HEX:?Set PQC_MASTER_KEK_HEX in the environment}
-      - PROVISIONING_SECRET=${PROVISIONING_SECRET:?Set PROVISIONING_SECRET in the environment}
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
     depends_on:
       - api-gateway
     restart: unless-stopped
@@ -24,13 +22,10 @@ services:
     build:
       context: .
       dockerfile: infra/docker/Dockerfile.api
-    expose:
-      - "8000"
+    ports:
+      - "8000:8000"
     environment:
       - PYTHONUNBUFFERED=1
-      - CORS_ORIGINS=http://localhost:8080
-      - PROVISIONING_SECRET=${PROVISIONING_SECRET:?Set PROVISIONING_SECRET in the environment}
-      - PQC_MASTER_KEK_HEX=${PQC_MASTER_KEK_HEX:?Set PQC_MASTER_KEK_HEX in the environment}
       - MEMAUDIT_SEMANTIC_WEIGHT=0.65
       - MEMAUDIT_EMBED_BACKEND=tfidf
     restart: unless-stopped
