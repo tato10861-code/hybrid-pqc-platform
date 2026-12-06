@@ -1,0 +1,46 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.800
+PQC Forge est une plateforme entreprise de cryptographie post-quantique hybride. Voici son fonctionnement et pourquoi il est essentiel maintenant.
+
+2
+00:00:07.000 --> 00:00:15.800
+Les adversaires peuvent enregistrer le trafic chiffré dès aujourd'hui, puis le déchiffrer plus tard, dès qu'un ordinateur quantique pertinent pour la cryptographie existera. Les données à forte valeur à long terme sont déjà menacées.
+
+3
+00:00:16.000 --> 00:00:25.800
+PQC Forge combine les standards NIST ML-KEM-768 pour l'échange de clés et ML-DSA-65 pour les signatures, avec les algorithmes classiques éprouvés X25519 et Ed25519. La conception hybride reste sûre tant qu'une des deux familles n'est pas compromise.
+
+4
+00:00:26.000 --> 00:00:33.800
+La plateforme offre aux développeurs et aux équipes de sécurité une API unique pour l'échange de clés, la signature et la gestion du cycle de vie des clés.
+
+5
+00:00:34.000 --> 00:00:43.800
+Chaque requête est authentifiée pour un locataire, soumise à une limite de débit et journalisée. Les clés privées sont scellées avec AES-256-GCM avant d'atteindre la base de données.
+
+6
+00:00:44.000 --> 00:00:52.800
+Les clés suivent un cycle de vie géré. La rotation émet le remplacement avant de rétrograder l'ancienne clé, et la révocation bloque immédiatement l'accès à la clé privée.
+
+7
+00:00:53.000 --> 00:01:02.800
+La sécurité est intégrée à la conception. Les clés privées sont chiffrées au repos, les clés API ne sont stockées que sous forme d'empreintes à clé, et le matériel privé n'est jamais renvoyé par l'API. Chaque enregistrement est lié à son locataire, et la production échoue de manière sûre lorsqu'un secret requis est absent.
+
+8
+00:01:03.000 --> 00:01:12.800
+L'intégration tient en quelques appels REST. Ici, une signature est vérifiée, et un message altéré est rejeté.
+
+9
+00:01:13.000 --> 00:01:21.800
+La qualité d'ingénierie est mesurée en continu. Les suites de tests unitaires, de base de données et post-quantiques, l'analyse statique, l'analyse des conteneurs et les nomenclatures logicielles (SBOM) s'exécutent dans la CI à chaque modification.
+
+10
+00:01:22.000 --> 00:01:31.800
+Nous sommes transparents sur notre position. La plateforme de base est construite et testée. Prochainement : un audit de sécurité indépendant, une gestion des clés de production renforcée et une voie claire vers une validation par un tiers. Nous ne revendiquons aucune certification avant de l'avoir obtenue.
+
+11
+00:01:32.000 --> 00:01:37.800
+Découvrez aujourd'hui la plateforme, le code et la documentation.
+

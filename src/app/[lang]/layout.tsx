@@ -20,6 +20,10 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const titles: Record<Locale, string> = {
     en: "PQC Forge — Hybrid Post-Quantum Cryptography Platform",
     ar: "PQC Forge — منصة التشفير الهجين لمرحلة ما بعد الكم",
+    fr: "PQC Forge — Plateforme de cryptographie post-quantique hybride",
+    es: "PQC Forge — Plataforma de criptografía poscuántica híbrida",
+    de: "PQC Forge — Hybride Post-Quanten-Kryptografie-Plattform",
+    zh: "PQC Forge — 混合后量子密码平台",
   };
   return {
     title: titles[locale],

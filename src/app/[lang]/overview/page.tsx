@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDictionary, isLocale, localePath, type Locale } from "@/i18n";
+import { getDictionary, isLocale, localeNames, locales, localePath, type Locale } from "@/i18n";
 import { LanguageSwitcher } from "@/i18n/LanguageSwitcher";
 
 export const metadata = {
@@ -42,8 +42,9 @@ export default async function OverviewPage({ params }: { params: Promise<{ lang:
           style={{ width: "100%", borderRadius: 16, border: "1px solid #1a2d4a", background: "#000" }}
         >
           <source src="/video/platform-overview.mp4" type="video/mp4" />
-          <track kind="captions" src="/video/captions.en.vtt" srcLang="en" label="English" default={locale === "en"} />
-          <track kind="captions" src="/video/captions.ar.vtt" srcLang="ar" label="العربية" default={locale === "ar"} />
+          {locales.map((code) => (
+            <track key={code} kind="captions" src={`/video/captions.${code}.vtt`} srcLang={code} label={localeNames[code]} default={code === locale} />
+          ))}
           {t.overview.videoFallback}
         </video>
         <p style={{ color: "#64748b", fontSize: 13, marginTop: 10 }}>{t.overview.videoNote}</p>
