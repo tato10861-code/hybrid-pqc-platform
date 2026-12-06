@@ -4,7 +4,7 @@ import pg from "pg";
 import { randomBytes } from "node:crypto";
 import { setDatabaseForTests, type Handle } from "../../src/lib/db.ts";
 import { kmsCreateKey, kmsGetKey, kmsGetPrivateKey, kmsListKeys, kmsRotateKey, kmsRevokeKey } from "../../src/lib/kms/key-store.ts";
-import { tenantCreate, tenantFromApiKey } from "../../src/lib/tenancy/index.ts";
+import { tenantCreate, tenantFromApiKey, tenantCheckRateLimit } from "../../src/lib/tenancy/index.ts";
 import { policyGet, policyUpsert } from "../../src/lib/policy/index.ts";
 import { auditLog, auditQuery, auditStats } from "../../src/lib/audit/index.ts";
 import {
@@ -165,3 +165,19 @@ test("audit trail filters by tenant and action and never stores raw keys", { ski
   assert.equal(stats.by_action["crypto.sign"], 1);
   assert.equal(stats.failures_24h, 1);
 });
+
+test("rate limit allows up to the tenant budget per minute, then blocks", { skip }, async () => {
+  const { tenant } = await tenantCreate("Rate Org");
+  assert.equal(await tenantCheckRateLimit(tenant.tenant_id, 2), true);
+  assert.equal(await tenantCheckRateLimit(tenant.tenant_id, 2), true);
+  assert.equal(await tenantCheckRateLimit(tenant.tenant_id, 2), false);
+});
+
+test("rate limit window resets in the next minute", { skip }, async () => {
+  const { tenant } = await tenantCreate("Window Org");
+  await tenantCheckRateLimit(tenant.tenant_id, 1);
+  assert.equal(await tenantCheckRateLimit(tenant.tenant_id, 1), false);
+  await pool!.query(`UPDATE ${schema}.pqc_rate_limits SET window_start = '2000-01-01T00:00:00Z' WHERE tenant_id = $1`, [tenant.tenant_id]);
+  assert.equal(await tenantCheckRateLimit(tenant.tenant_id, 1), true);
+});
+

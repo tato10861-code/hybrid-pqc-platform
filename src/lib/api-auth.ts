@@ -61,7 +61,7 @@ export function withAuth(
       );
     }
 
-    if (!tenantCheckRateLimit(tenant.tenant_id, tenant.rate_limit_rpm)) {
+    if (!(await tenantCheckRateLimit(tenant.tenant_id, tenant.rate_limit_rpm))) {
       await auditLog({
         tenant_id: tenant.tenant_id,
         api_key: apiKey,

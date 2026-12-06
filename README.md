@@ -153,7 +153,7 @@ python tests/benchmarks/benchmark_handshake.py
 | Private keys never in API responses | `kmsRedactedView()` strips all private fields |
 | Private keys encrypted at rest | AES-256-GCM sealed under `PQC_MASTER_KEK_HEX`; fails closed in production if unset |
 | API keys hashed, never stored raw | SHA-256 before any persistence or logging |
-| CORS restricted to configured origins | `PQC_CORS_ORIGINS` (default `http://localhost:3000`) |
+| Per-tenant rate limit, shared across instances (Postgres counter) | `PQC_CORS_ORIGINS` (default `http://localhost:3000`) |
 | Immutable audit log | Append-only, all security events captured |
 | PQC size constraints respected | nginx buffers, payload limits all configured |
 

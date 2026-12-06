@@ -79,20 +79,30 @@ export async function tenantFromApiKey(apiKey: string): Promise<Tenant | null> {
   };
 }
 
-// Rate limiting is per serverless instance (sliding window). A shared limiter needs Redis or a DB counter.
-const rateLimitCounters = new Map<string, { count: number; windowStart: number }>();
+const memoryRateLimits = new Map<string, { hits: number; windowStart: number }>();
 
-export function tenantCheckRateLimit(tenantId: string, limitRpm: number): boolean {
-  const now = Date.now();
-  const windowMs = 60_000;
-  const entry = rateLimitCounters.get(tenantId) ?? { count: 0, windowStart: now };
-
-  if (now - entry.windowStart > windowMs) {
-    rateLimitCounters.set(tenantId, { count: 1, windowStart: now });
-    return true;
+// Fixed one-minute window per tenant, counted atomically in Postgres so every serverless
+// instance shares the same budget.
+export async function tenantCheckRateLimit(tenantId: string, limitRpm: number): Promise<boolean> {
+  const sql = await db();
+  if (!sql) {
+    const minute = Math.floor(Date.now() / 60_000) * 60_000;
+    const entry = memoryRateLimits.get(tenantId);
+    if (!entry || entry.windowStart !== minute) {
+      memoryRateLimits.set(tenantId, { hits: 1, windowStart: minute });
+      return limitRpm >= 1;
+    }
+    entry.hits += 1;
+    return entry.hits <= limitRpm;
   }
 
-  entry.count++;
-  rateLimitCounters.set(tenantId, entry);
-  return entry.count <= limitRpm;
+  const rows = await sql`INSERT INTO pqc_rate_limits (tenant_id, window_start, hits)
+    VALUES (${tenantId}, date_trunc('minute', NOW()), 1)
+    ON CONFLICT (tenant_id) DO UPDATE SET
+      window_start = CASE WHEN pqc_rate_limits.window_start < date_trunc('minute', NOW())
+        THEN date_trunc('minute', NOW()) ELSE pqc_rate_limits.window_start END,
+      hits = CASE WHEN pqc_rate_limits.window_start < date_trunc('minute', NOW())
+        THEN 1 ELSE pqc_rate_limits.hits + 1 END
+    RETURNING hits`;
+  return Number(rows[0].hits) <= limitRpm;
 }

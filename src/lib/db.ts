@@ -60,6 +60,11 @@ async function migrate(h: Handle): Promise<void> {
         details JSONB NOT NULL DEFAULT '{}'::jsonb
       )`;
   await h`CREATE INDEX IF NOT EXISTS pqc_audit_tenant_idx ON pqc_audit_log (tenant_id, timestamp DESC)`;
+  await h`CREATE TABLE IF NOT EXISTS pqc_rate_limits (
+    tenant_id TEXT PRIMARY KEY,
+    window_start TIMESTAMPTZ NOT NULL,
+    hits INTEGER NOT NULL
+  )`;
   await h`CREATE TABLE IF NOT EXISTS pqc_policies (
         tenant_id TEXT PRIMARY KEY,
         policy_id TEXT NOT NULL UNIQUE,
