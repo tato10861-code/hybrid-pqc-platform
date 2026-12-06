@@ -88,7 +88,6 @@ nginx buffer limits, payload caps, and documentation are configured accordingly.
 ```
 hybrid-pqc-platform/
 ├── apps/
-│   ├── web-dashboard/      # Next.js 16 admin dashboard
 │   └── api-gateway/        # FastAPI backend (main.py, models.py)
 ├── packages/
 │   ├── crypto_core/        # Python hybrid crypto engine
@@ -105,7 +104,7 @@ hybrid-pqc-platform/
 │   ├── SECURITY_MODEL.md   # Threat model, invariants, SBOM
 │   ├── API_SPEC.md         # Full REST API reference
 │   └── HANDOVER_GUIDE.md   # Commercial readiness checklist
-├── src/                    # Next.js App Router + TypeScript crypto
+├── src/                    # Next.js 16 App Router dashboard + TypeScript crypto
 │   └── lib/crypto/         # @noble/post-quantum hybrid KEM/sig
 ├── docker-compose.yml
 ├── LICENSE.md              # MIT (no GPL/AGPL dependencies)
@@ -141,6 +140,7 @@ python tests/benchmarks/benchmark_handshake.py
 | Encryption != Authorization | Separate layers, no shared state |
 | Private keys never in API responses | `kmsRedactedView()` strips all private fields |
 | API keys hashed, never stored raw | SHA-256 before any persistence or logging |
+| CORS restricted to configured origins | `PQC_CORS_ORIGINS` (default `http://localhost:3000`) |
 | Immutable audit log | Append-only, all security events captured |
 | PQC size constraints respected | nginx buffers, payload limits all configured |
 
