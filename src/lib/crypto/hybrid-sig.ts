@@ -55,7 +55,7 @@ export function hybridSign(
 ): HybridSignature {
   const msgHash = sha256(message);
   const edSig = ed25519.sign(msgHash, sk.ed25519);
-  const mlDsaSig = ml_dsa65.sign(sk.mlDsa, msgHash);
+  const mlDsaSig = ml_dsa65.sign(msgHash, sk.mlDsa);
 
   return { ed25519Sig: edSig, mlDsaSig };
 }
@@ -68,7 +68,7 @@ export function hybridVerify(
   try {
     const msgHash = sha256(message);
     const edOk = ed25519.verify(sig.ed25519Sig, msgHash, pk.ed25519);
-    const mlDsaOk = ml_dsa65.verify(pk.mlDsa, msgHash, sig.mlDsaSig);
+    const mlDsaOk = ml_dsa65.verify(sig.mlDsaSig, msgHash, pk.mlDsa);
     return edOk && mlDsaOk;
   } catch {
     return false;
