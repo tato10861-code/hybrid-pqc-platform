@@ -19,7 +19,9 @@ Security constraints:
 """
 
 import hashlib
+import hmac
 import os
+import secrets
 import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -60,16 +62,29 @@ app.add_middleware(
 _POLICIES: dict[str, dict] = {}
 _KEYS: dict[str, list] = {}           # tenant_id → [key_record, ...]
 _AUDIT: list[dict] = []
-_TENANTS: dict[str, str] = {          # api_key_hash → tenant_id (documented read-only demo key)
-    hashlib.sha256(b"pqc_live_demo_key_readonly_1234").hexdigest(): "tenant_demo"
-}
+_TENANTS: dict[str, str] = {}        # api_key_hash → tenant_id
+
+# API-key hash pepper: required in production (fail-closed); a random
+# per-process pepper is generated for local development only.
+_KEY_PEPPER = os.environ.get("PQC_API_KEY_PEPPER", "").strip()
+if not _KEY_PEPPER:
+    if os.environ.get("NODE_ENV") == "production":
+        raise RuntimeError("PQC_API_KEY_PEPPER is required in production")
+    _KEY_PEPPER = secrets.token_hex(32)
+
+# Demo tenant is enabled only when PQC_DEMO_API_KEY is explicitly configured.
+_demo_api_key = os.environ.get("PQC_DEMO_API_KEY", "").strip()
+if _demo_api_key:
+    _TENANTS[_hash_key(_demo_api_key)] = "tenant_demo"
 
 # ---------------------------------------------------------------------------
 # Auth
 # ---------------------------------------------------------------------------
 
+# API keys are high-entropy random tokens (not passwords): a fast keyed hash
+# is sufficient — HMAC-SHA256 with a required server-side pepper (ADR-003).
 def _hash_key(raw: str) -> str:
-    return hashlib.sha256(raw.encode()).hexdigest()
+    return hmac.new(_KEY_PEPPER.encode(), raw.encode(), hashlib.sha256).hexdigest()  # codeql[py/weak-sensitive-data-hashing] OK — keys are 256-bit random tokens, not passwords; HMAC lookup is intended (ADR-003)
 
 
 def require_tenant(x_api_key: str = Header(...)) -> str:

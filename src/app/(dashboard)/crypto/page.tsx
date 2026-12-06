@@ -9,6 +9,7 @@ type KeyInfo = { key_id: string; key_type: string; state: string; algo_suite: st
 export default function CryptoLabPage() {
   const [keys, setKeys] = useState<KeyInfo[]>([]);
   const [tab, setTab] = useState<"kem" | "sign">("kem");
+  const [readOnly, setReadOnly] = useState(false);
 
   // KEM state
   const [kemKey, setKemKey] = useState("");
@@ -27,6 +28,10 @@ export default function CryptoLabPage() {
     fetch("/api/v1/keys", { headers: { "x-api-key": API_KEY } })
       .then((r) => r.json())
       .then((d) => setKeys((d.items ?? []).filter((k: KeyInfo) => k.state === "active")));
+    fetch("/api/v1/tenants", { headers: { "x-api-key": API_KEY } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setReadOnly(Boolean(d?.read_only)))
+      .catch(() => setReadOnly(false));
   }, []);
 
   async function doEncapsulate() {
@@ -120,7 +125,11 @@ export default function CryptoLabPage() {
             <div style={{ marginBottom: 16 }}>
               <label style={{ fontSize: 12, color: "#94a3b8", display: "block", marginBottom: 6, fontWeight: 600 }}>SELECT KEM KEY</label>
               {kemKeys.length === 0 ? (
-                <div style={{ color: "#ef4444", fontSize: 13 }}>No active KEM keys — generate one in Key Management first.</div>
+                <div style={{ color: "#fcd34d", fontSize: 13 }}>
+                  {readOnly
+                    ? "No active KEM keys. This tenant is read-only — key generation is disabled. Provision a full tenant via POST /api/v1/tenants (x-provisioning-secret header) to generate keys."
+                    : "No active KEM keys — generate one in Key Management first."}
+                </div>
               ) : (
                 <select
                   value={kemKey}
@@ -189,7 +198,11 @@ export default function CryptoLabPage() {
             <div style={{ marginBottom: 16 }}>
               <label style={{ fontSize: 12, color: "#94a3b8", display: "block", marginBottom: 6, fontWeight: 600 }}>SELECT SIGNING KEY</label>
               {sigKeys.length === 0 ? (
-                <div style={{ color: "#ef4444", fontSize: 13 }}>No active SIG keys — generate one in Key Management first.</div>
+                <div style={{ color: "#fcd34d", fontSize: 13 }}>
+                  {readOnly
+                    ? "No active signing keys. This tenant is read-only — key generation is disabled. Provision a full tenant via POST /api/v1/tenants (x-provisioning-secret header) to generate keys."
+                    : "No active SIG keys — generate one in Key Management first."}
+                </div>
               ) : (
                 <select
                   value={sigKey}

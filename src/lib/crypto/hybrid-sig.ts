@@ -29,6 +29,9 @@ export type HybridSignature = {
   mlDsaSig: Uint8Array;     // 3309 bytes (ML-DSA-65)
 };
 
+export const SIG_PUBLIC_KEY_BYTES = 32 + 1952;   // ed25519 pub + ML-DSA-65 public key
+export const SIG_PRIVATE_KEY_BYTES = 32 + 4032;  // ed25519 seed + ML-DSA-65 secret key
+
 function encodeUint16BE(n: number): Uint8Array {
   return new Uint8Array([(n >> 8) & 0xff, n & 0xff]);
 }
@@ -90,10 +93,13 @@ export function serializeSignature(sig: HybridSignature): string {
 
 export function deserializeSignature(encoded: string): HybridSignature {
   const buf = Buffer.from(encoded, "base64url");
+  if (buf.length < 4) throw new Error("Malformed composite signature: truncated header");
   let off = 0;
   const edLen = decodeUint16BE(buf, off); off += 2;
+  if (off + edLen + 2 > buf.length) throw new Error("Malformed composite signature: ed25519 length out of bounds");
   const ed25519Sig = buf.subarray(off, off + edLen); off += edLen;
   const mlLen = decodeUint16BE(buf, off); off += 2;
+  if (off + mlLen !== buf.length) throw new Error("Malformed composite signature: ML-DSA length out of bounds");
   const mlDsaSig = buf.subarray(off, off + mlLen);
   return { ed25519Sig, mlDsaSig };
 }
@@ -114,6 +120,9 @@ export function serializeSigPrivateKey(sk: HybridSigPrivateKey): string {
 
 export function deserializeSigPublicKey(encoded: string): HybridSigPublicKey {
   const buf = Buffer.from(encoded, "base64url");
+  if (buf.length !== SIG_PUBLIC_KEY_BYTES) {
+    throw new Error(`Malformed hybrid signing public key: expected ${SIG_PUBLIC_KEY_BYTES} bytes, got ${buf.length}`);
+  }
   return {
     ed25519: buf.subarray(0, 32),
     mlDsa: buf.subarray(32),
@@ -122,6 +131,9 @@ export function deserializeSigPublicKey(encoded: string): HybridSigPublicKey {
 
 export function deserializeSigPrivateKey(encoded: string): HybridSigPrivateKey {
   const buf = Buffer.from(encoded, "base64url");
+  if (buf.length !== SIG_PRIVATE_KEY_BYTES) {
+    throw new Error(`Malformed hybrid signing private key: expected ${SIG_PRIVATE_KEY_BYTES} bytes, got ${buf.length}`);
+  }
   return {
     ed25519: buf.subarray(0, 32),
     mlDsa: buf.subarray(32),

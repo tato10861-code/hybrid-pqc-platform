@@ -20,14 +20,13 @@ os.environ.setdefault("PQC_MASTER_KEK_HEX", "aa" * 32)
 
 # Import after env vars are set
 import sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "apps", "api-gateway"))
-from main import app, _TENANTS  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "reference", "api-gateway"))
+from main import app, _TENANTS, _hash_key  # noqa: E402
 
-import hashlib
 
 # Pre-register test tenants
-_TENANTS[hashlib.sha256(b"alpha_secret_token").hexdigest()] = "tenant_alpha"
-_TENANTS[hashlib.sha256(b"beta_secret_token").hexdigest()]  = "tenant_beta"
+_TENANTS[_hash_key("alpha_secret_token")] = "tenant_alpha"
+_TENANTS[_hash_key("beta_secret_token")]  = "tenant_beta"
 
 HEADERS_A = {"x-api-key": "alpha_secret_token"}
 HEADERS_B = {"x-api-key": "beta_secret_token"}

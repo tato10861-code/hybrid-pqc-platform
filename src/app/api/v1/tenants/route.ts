@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { tenantCreate } from "@/lib/tenancy";
+import { withAuth } from "@/lib/api-auth";
 import { auditLog } from "@/lib/audit";
 
 const CreateTenantSchema = z.object({
@@ -10,8 +12,12 @@ const CreateTenantSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const provisioningSecret = process.env.PROVISIONING_SECRET;
-    const presentedSecret = req.headers.get("x-provisioning-secret");
-    if (!provisioningSecret || presentedSecret !== provisioningSecret) {
+    const presentedSecret = req.headers.get("x-provisioning-secret") ?? "";
+    const secretsMatch =
+      !!provisioningSecret &&
+      presentedSecret.length === provisioningSecret.length &&
+      timingSafeEqual(Buffer.from(presentedSecret), Buffer.from(provisioningSecret));
+    if (!secretsMatch) {
       return NextResponse.json({ error: "Provisioning is restricted", code: "FORBIDDEN" }, { status: 403 });
     }
     const body = await req.json();
@@ -47,3 +53,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+export const GET = withAuth(async (_req, { tenant }) =>
+  NextResponse.json({
+    tenant_id: tenant.tenant_id,
+    name: tenant.name,
+    plan: tenant.plan,
+    read_only: tenant.read_only,
+    rate_limit_rpm: tenant.rate_limit_rpm,
+  })
+);

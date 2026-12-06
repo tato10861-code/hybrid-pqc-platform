@@ -32,6 +32,17 @@ export type HybridCiphertext = {
 
 const LABEL = new TextEncoder().encode("hybrid-kem-v1");
 
+export const KEM_PUBLIC_KEY_BYTES = 32 + 1184;   // x25519 pub + ML-KEM-768 public key
+export const KEM_PRIVATE_KEY_BYTES = 32 + 2400;  // x25519 priv + ML-KEM-768 secret key
+export const MLKEM_CT_BYTES = 1088;              // ML-KEM-768 ciphertext
+
+function requireLength(buf: Uint8Array, expected: number, what: string): Uint8Array {
+  if (buf.length !== expected) {
+    throw new Error(`Malformed ${what}: expected ${expected} bytes, got ${buf.length}`);
+  }
+  return buf;
+}
+
 function combineSharedSecrets(
   ssX25519: Uint8Array,
   ssMlKem: Uint8Array,
@@ -87,6 +98,7 @@ export function hybridKemDecapsulate(
   recipientPub: HybridKEMPublicKey,
   ciphertext: HybridCiphertext,
 ): Uint8Array {
+  requireLength(ciphertext.mlKemCt, MLKEM_CT_BYTES, "ML-KEM ciphertext");
   const ssX25519 = x25519.getSharedSecret(
     recipientSk.x25519,
     ciphertext.x25519EphemeralPub
@@ -114,7 +126,7 @@ export function serializePrivateKey(sk: HybridKEMPrivateKey): string {
 }
 
 export function deserializePublicKey(encoded: string): HybridKEMPublicKey {
-  const buf = Buffer.from(encoded, "base64url");
+  const buf = requireLength(Buffer.from(encoded, "base64url"), KEM_PUBLIC_KEY_BYTES, "hybrid KEM public key");
   return {
     x25519: buf.subarray(0, 32),
     mlKem: buf.subarray(32),
@@ -122,7 +134,7 @@ export function deserializePublicKey(encoded: string): HybridKEMPublicKey {
 }
 
 export function deserializePrivateKey(encoded: string): HybridKEMPrivateKey {
-  const buf = Buffer.from(encoded, "base64url");
+  const buf = requireLength(Buffer.from(encoded, "base64url"), KEM_PRIVATE_KEY_BYTES, "hybrid KEM private key");
   return {
     x25519: buf.subarray(0, 32),
     mlKem: buf.subarray(32),

@@ -65,8 +65,10 @@ test("tenant keys are stored hashed and resolve to their tenant", { skip }, asyn
   assert.match(stored, /^[0-9a-f]{64}$/);
 });
 
-test("documented demo key is always read-only", { skip }, async () => {
-  const demo = await tenantFromApiKey("pqc_live_demo_key_readonly_1234");
+const demoKey = process.env.PQC_DEMO_API_KEY ?? "";
+
+test("demo key from PQC_DEMO_API_KEY is read-only", { skip: !demoKey }, async () => {
+  const demo = await tenantFromApiKey(demoKey);
   assert.equal(demo?.tenant_id, "tenant_demo");
   assert.equal(demo?.read_only, true);
 });

@@ -20,7 +20,7 @@ import statistics
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "packages"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "reference", "packages"))
 
 try:
     from crypto_core import HybridCryptoEngine, PQC_BACKEND_AVAILABLE

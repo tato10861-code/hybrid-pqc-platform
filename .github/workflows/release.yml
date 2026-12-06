@@ -95,10 +95,9 @@ jobs:
           ### Quickstart
           \`\`\`bash
           git checkout ${NEXT}
+          cp .env.example .env   # then fill PQC_MASTER_KEK_HEX (openssl rand -hex 32)
           docker-compose up --build
           \`\`\`
-
-          **Demo API key:** \`pqc_live_demo_key_readonly_1234\`
 
           ---
           Full documentation: [docs/](https://github.com/${{ github.repository }}/tree/${NEXT}/docs)

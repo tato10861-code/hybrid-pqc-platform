@@ -4,7 +4,7 @@
  * Tenants are stored by SHA-256 of their API key; raw keys are never persisted.
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@/lib/db";
 
@@ -17,7 +17,9 @@ export type Tenant = {
   read_only: boolean;
 };
 
-const DEMO_API_KEY = "pqc_live_demo_key_readonly_1234";
+// Demo tenant is enabled only when PQC_DEMO_API_KEY is explicitly configured;
+// no demo credential ships in the source or in production builds.
+const DEMO_API_KEY = process.env.PQC_DEMO_API_KEY ?? "";
 const DEMO: Tenant = {
   tenant_id: "tenant_demo",
   name: "Demo Organization",
@@ -29,8 +31,25 @@ const DEMO: Tenant = {
 
 const memoryTenants = new Map<string, Tenant>();
 
+let devPepper: string | null = null;
+
+function apiKeyPepper(): string {
+  const configured = process.env.PQC_API_KEY_PEPPER;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("PQC_API_KEY_PEPPER is required in production");
+  }
+  devPepper ??= randomBytes(32).toString("hex");
+  return devPepper;
+}
+
+// API keys are high-entropy random tokens (not passwords), so a fast keyed
+// hash is sufficient: HMAC-SHA256 with an optional server-side pepper defeats
+// offline hash-table attacks after a database leak (ADR-003).
 function hashApiKey(apiKey: string): string {
-  return createHash("sha256").update(apiKey).digest("hex");
+  return createHmac("sha256", apiKeyPepper())
+    .update(apiKey) // codeql[js/insufficient-password-hash] OK — keys are 256-bit random tokens, not passwords; fast keyed lookup is intended (ADR-003)
+    .digest("hex");
 }
 
 function generateApiKey(): string {
@@ -60,7 +79,7 @@ export async function tenantCreate(name: string): Promise<{ tenant: Tenant; apiK
 
 export async function tenantFromApiKey(apiKey: string): Promise<Tenant | null> {
   const digest = hashApiKey(apiKey);
-  if (digest === hashApiKey(DEMO_API_KEY)) return DEMO;
+  if (DEMO_API_KEY && digest === hashApiKey(DEMO_API_KEY)) return DEMO;
 
   const sql = await db();
   if (!sql) return memoryTenants.get(digest) ?? null;

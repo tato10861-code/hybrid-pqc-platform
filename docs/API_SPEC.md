@@ -10,7 +10,7 @@
 
 All `/api/v1/` endpoints require an `X-API-Key` header. Keys are provisioned via `POST /api/v1/tenants`.
 
-**Demo key (read-only):** `pqc_live_demo_key_readonly_1234` (tenant: `tenant_demo`)
+**Demo key (read-only):** enabled only when `PQC_DEMO_API_KEY` is configured (tenant: `tenant_demo`). Not embedded in the source.
 
 | HTTP Status | Meaning |
 |-------------|---------|

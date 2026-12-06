@@ -13,10 +13,10 @@ This guide covers everything needed to take ownership of, run, and extend the pl
 | Asset | Description |
 |-------|-------------|
 | Full source code | Monorepo under MIT license (see `LICENSE.md`) |
-| Python crypto engine | `packages/crypto_core` — zero-dependency pure-Python wrapper around liboqs + cryptography |
+| Python crypto engine | `reference/packages/crypto_core` — zero-dependency pure-Python wrapper around liboqs + cryptography |
 | TypeScript crypto engine | `src/lib/crypto/` — `@noble/post-quantum` based, Vercel-compatible |
-| FastAPI REST gateway | `apps/api-gateway/main.py` — 10 REST endpoints, multi-tenant |
-| Next.js 16 dashboard | `apps/web-dashboard/` — 6-page admin dashboard, dark theme |
+| FastAPI REST gateway | `reference/api-gateway/main.py` — 10 REST endpoints, multi-tenant |
+| Next.js 16 dashboard | `src/` (root Next.js app) — 6-page admin dashboard, dark theme |
 | Docker infrastructure | Multi-stage Dockerfiles, nginx reverse proxy, docker-compose |
 | Test suite | 30+ unit tests, benchmark suite with performance gates |
 | Documentation | Architecture, security model, API spec, this guide |
@@ -45,7 +45,7 @@ Services:
 - API Gateway: http://localhost:8000/docs (Swagger UI)
 - Reverse Proxy: http://localhost:8080
 
-Demo API key: `pqc_live_demo_key_readonly_1234` (tenant `tenant_demo`, read-only)
+Demo API key: set `PQC_DEMO_API_KEY` to enable the read-only demo tenant `tenant_demo`. No demo credential ships in the source or in release artifacts.
 
 ---
 
@@ -65,7 +65,7 @@ Demo API key: `pqc_live_demo_key_readonly_1234` (tenant `tenant_demo`, read-only
 
 ```bash
 # Install test dependencies
-pip install -r apps/api-gateway/requirements.txt
+pip install -r reference/api-gateway/requirements.txt
 
 # Run unit tests (requires liboqs)
 pytest tests/unit/ -v
@@ -80,7 +80,7 @@ python tests/benchmarks/benchmark_handshake.py
 
 ### Database
 
-Replace the in-memory Python dicts in `apps/api-gateway/main.py` with:
+Replace the in-memory Python dicts in `reference/api-gateway/main.py` with:
 - **PostgreSQL** via `asyncpg` or `SQLAlchemy 2.0` for `_TENANTS`, `_KEYS`, `_POLICIES`, `_AUDIT`
 - **Redis** for `_AUDIT` with TTL-based retention
 

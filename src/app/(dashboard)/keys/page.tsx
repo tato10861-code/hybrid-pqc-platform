@@ -33,6 +33,7 @@ export default function KeysPage() {
   const [creating, setCreating] = useState(false);
   const [rotating, setRotating] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [readOnly, setReadOnly] = useState(false);
   const [form, setForm] = useState({ key_type: "kem", algo_suite: "hybrid-kem-x25519-mlkem768" });
 
   const fetchKeys = useCallback(() => {
@@ -45,6 +46,13 @@ export default function KeysPage() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchKeys(); }, [fetchKeys]);
+
+  useEffect(() => {
+    fetch("/api/v1/tenants", { headers: { "x-api-key": API_KEY } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setReadOnly(Boolean(d?.read_only)))
+      .catch(() => setReadOnly(false));
+  }, []);
 
   async function createKey() {
     setCreating(true);
@@ -79,6 +87,12 @@ export default function KeysPage() {
         <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 8px" }}>Key Management</h1>
         <p style={{ color: "#64748b", margin: 0, fontSize: 14 }}>Generate, rotate, and revoke hybrid PQC key pairs. Keys never leave the KMS in plaintext.</p>
       </div>
+
+      {readOnly && (
+        <div role="status" style={{ background: "#2a1f0a", border: "1px solid #b45309", color: "#fcd34d", borderRadius: 10, padding: "12px 16px", marginBottom: 20, fontSize: 14 }}>
+          This tenant is <strong>read-only</strong>: key generation, rotation, and revocation are disabled. Full tenants with write access are provisioned via <code style={{ fontFamily: "monospace" }}>POST /api/v1/tenants</code> using the <code style={{ fontFamily: "monospace" }}>x-provisioning-secret</code> header.
+        </div>
+      )}
 
       {actionError && (
         <div role="alert" style={{ background: "#2a1111", border: "1px solid #7f1d1d", color: "#fca5a5", borderRadius: 10, padding: "12px 16px", marginBottom: 20, fontSize: 14 }}>
@@ -117,14 +131,16 @@ export default function KeysPage() {
           </div>
           <button
             onClick={createKey}
-            disabled={creating}
-            style={{ background: "#3b82f6", color: "white", border: "none", padding: "10px 24px", borderRadius: 8, fontWeight: 700, fontSize: 14, cursor: creating ? "not-allowed" : "pointer", opacity: creating ? 0.7 : 1 }}
+            disabled={creating || readOnly}
+            style={{ background: "#3b82f6", color: "white", border: "none", padding: "10px 24px", borderRadius: 8, fontWeight: 700, fontSize: 14, cursor: creating || readOnly ? "not-allowed" : "pointer", opacity: creating || readOnly ? 0.5 : 1 }}
           >
             {creating ? "Generating…" : "⚡ Generate Key Pair"}
           </button>
         </div>
         <div style={{ marginTop: 16, fontSize: 12, color: "#64748b" }}>
-          Keys are generated server-side. Private keys are envelope-encrypted and never exposed via API.
+          {readOnly
+            ? "Write operations are disabled for this read-only tenant."
+            : "Keys are generated server-side. Private keys are envelope-encrypted and never exposed via API."}
         </div>
       </div>
 
@@ -162,8 +178,8 @@ export default function KeysPage() {
                   {kv.state === "active" && (
                     <button
                       onClick={() => rotateKey(kv.key_id)}
-                      disabled={rotating === kv.key_id}
-                      style={{ background: "#0a1628", border: "1px solid #f59e0b40", color: "#f59e0b", padding: "8px 16px", borderRadius: 8, fontSize: 13, cursor: "pointer", fontWeight: 600 }}
+                      disabled={rotating === kv.key_id || readOnly}
+                      style={{ background: "#0a1628", border: "1px solid #f59e0b40", color: "#f59e0b", padding: "8px 16px", borderRadius: 8, fontSize: 13, cursor: rotating === kv.key_id || readOnly ? "not-allowed" : "pointer", fontWeight: 600, opacity: readOnly ? 0.5 : 1 }}
                     >
                       {rotating === kv.key_id ? "Rotating…" : "↻ Rotate"}
                     </button>

@@ -23,6 +23,7 @@ This platform provides a production-ready hybrid cryptographic foundation that o
 ```bash
 git clone https://github.com/tato10861-code/hybrid-pqc-platform.git
 cd hybrid-pqc-platform
+cp .env.example .env   # set PQC_MASTER_KEK_HEX (openssl rand -hex 32) and PQC_DEMO_API_KEY
 docker-compose up --build
 ```
 
@@ -32,24 +33,42 @@ docker-compose up --build
 | API Gateway | http://localhost:8000/docs | FastAPI Swagger UI |
 | Reverse Proxy | http://localhost:8080 | nginx (PQC-tuned) |
 
-**Demo API key:** `pqc_live_demo_key_readonly_1234` (tenant `tenant_demo`, read-only)
+**Demo tenant:** enabled only when `PQC_DEMO_API_KEY` is set in your environment (see `.env.example`). No demo credential is embedded in the source or in production builds.
 
 ---
 
 ## Architecture
 
-```
-+-------------+    +------------------------+    +----------------------+
-|  Next.js 16 |    |  FastAPI API Gateway    |    |  packages/           |
-|  Dashboard  |<-->|  Multi-tenant REST API  |<-->|  crypto_core/        |
-|  (React)    |    |  Policy / KMS / Audit   |    |  kms_adapter/        |
-+-------------+    +------------------------+    +----------------------+
-       ^                       ^
-       +-------- nginx ---------+
-           (PQC-tuned buffers)
+```mermaid
+flowchart LR
+    subgraph CLIENTS["Client Systems"]
+        M2M["Tenant Applications<br/>(x-api-key)"]
+        PROV["Provisioning Automation<br/>(x-provisioning-secret)"]
+    end
+
+    subgraph PLATFORM["Hybrid PQC Platform — Next.js 16 (system of record, ADR-001)"]
+        API["REST API /api/v1/*"]
+        DASH["Dashboard UI"]
+        subgraph CORE["src/lib server modules"]
+            TEN["tenancy — identity · rate limiting"]
+            KMS["kms — AES-256-GCM envelope"]
+            CRY["crypto — hybrid KEM · signatures"]
+            AUD["audit — hash-chained log"]
+        end
+    end
+
+    PG[("PostgreSQL 16 — Neon or self-hosted")]
+    KEK["PQC_MASTER_KEK_HEX — environment only"]
+
+    M2M --> API
+    PROV --> API
+    DASH --> API
+    API --> TEN & KMS & CRY & AUD
+    TEN & KMS & AUD --> PG
+    KMS -.-> KEK
 ```
 
-**Full architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+**Full architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system context, containers, production deployment topology, key state machine, envelope-encryption data flow, trust boundaries, and the KEK/DR model. Architecture decisions: [`docs/adr/`](docs/adr/) — ADR-001 defines the TypeScript stack (`src/`) as the system of record and the FastAPI/liboqs stack (`reference/`) as a non-deployment reference implementation for interop evaluation.
 
 ---
 
@@ -87,11 +106,11 @@ nginx buffer limits, payload caps, and documentation are configured accordingly.
 
 ```
 hybrid-pqc-platform/
-├── apps/
-│   └── api-gateway/        # FastAPI backend (main.py, models.py)
-├── packages/
-│   ├── crypto_core/        # Python hybrid crypto engine
-│   └── kms_adapter/        # Envelope encryption key store
+├── src/                    # SYSTEM OF RECORD (ADR-001): Next.js 16 dashboard + API
+├── reference/              # Reference stack (ADR-001) — not a deployment target
+│   ├── api-gateway/        #   FastAPI in-memory gateway
+│   ├── packages/           #   liboqs reference engine (crypto_core, kms_adapter)
+│   └── web-dashboard/      #   reserved manifest stub
 ├── infra/
 │   ├── docker/             # Multi-stage Dockerfiles (liboqs from source)
 │   └── reverse-proxy/      # nginx config (PQC-tuned)
@@ -100,12 +119,16 @@ hybrid-pqc-platform/
 │   ├── integration/        # Tenant isolation + lifecycle tests
 │   └── benchmarks/         # Latency / payload overhead reports
 ├── docs/
-│   ├── ARCHITECTURE.md     # System design and component diagram
+│   ├── ARCHITECTURE.md     # system views, key lifecycle, KEK/DR model
 │   ├── SECURITY_MODEL.md   # Threat model, invariants, SBOM
 │   ├── API_SPEC.md         # Full REST API reference
+│   ├── OPERATIONS.md       # SLOs, KEK backup/rotation runbook, IR
+│   ├── adr/                # Architecture Decision Records (ADR-001..004)
+│   ├── SECURITY_REVIEW.md  # Internal security review (findings + status)
 │   └── HANDOVER_GUIDE.md   # Commercial readiness checklist
-├── src/                    # Next.js 16 App Router dashboard + TypeScript crypto
-│   └── lib/crypto/         # @noble/post-quantum hybrid KEM/sig
+├── src/                    # SYSTEM OF RECORD (ADR-001): Next.js 16 dashboard + API
+│   ├── app/api/v1/         #   REST route handlers
+│   └── lib/                #   tenancy, kms (envelope), crypto, audit (hash chain)
 ├── docker-compose.yml
 ├── LICENSE.md              # MIT (no GPL/AGPL dependencies)
 └── README.md
@@ -129,7 +152,7 @@ TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm run t
 Python gateway (legacy reference implementation):
 
 ```bash
-pip install -r apps/api-gateway/requirements.txt
+pip install -r reference/api-gateway/requirements.txt
 
 # Unit tests (require liboqs 0.16.0 and liboqs-python 0.16.0.2)
 pytest tests/unit/ -v
@@ -152,9 +175,11 @@ python tests/benchmarks/benchmark_handshake.py
 | Encryption != Authorization | Separate layers, no shared state |
 | Private keys never in API responses | `kmsRedactedView()` strips all private fields |
 | Private keys encrypted at rest | AES-256-GCM sealed under `PQC_MASTER_KEK_HEX`; fails closed in production if unset |
-| API keys hashed, never stored raw | SHA-256 before any persistence or logging |
-| Per-tenant rate limit, shared across instances (Postgres counter) | `PQC_CORS_ORIGINS` (default `http://localhost:3000`) |
-| Immutable audit log | Append-only, all security events captured |
+| API keys hashed, never stored raw | HMAC-SHA256 with optional server-side pepper (`PQC_API_KEY_PEPPER`) |
+| Per-tenant rate limit, shared across instances (Postgres counter) | enforced in `tenancy` |
+| CORS restricted to configured origins | `PQC_CORS_ORIGINS` (default `http://localhost:3000`) |
+| No demo credentials in source | Demo tenant requires explicit `PQC_DEMO_API_KEY` configuration |
+| Tamper-evident audit log | Append-only with SHA-256 hash chain (`prev_hash` → `event_hash`) |
 | PQC size constraints respected | nginx buffers, payload limits all configured |
 
 **Full security model:** [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md)
