@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Validation error", detail: parsed.error.flatten() }, { status: 422 });
     }
 
-    const tenant = await tenantCreate(parsed.data.name);
+    const { tenant, apiKey } = tenantCreate(parsed.data.name);
 
     await auditLog({
       tenant_id: tenant.tenant_id,
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       {
         tenant_id: tenant.tenant_id,
         name: tenant.name,
-        api_key: tenant.api_key,
+        api_key: apiKey,
         plan: tenant.plan,
         created_at: tenant.created_at,
       },

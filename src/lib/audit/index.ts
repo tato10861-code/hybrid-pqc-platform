@@ -3,6 +3,7 @@
  * No secrets, keys, or plaintext sensitive data are ever stored here.
  */
 
+import { createHash } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
 
 export type AuditAction =
@@ -37,8 +38,7 @@ export type AuditEntry = {
 const log: AuditEntry[] = [];
 
 function hashApiKey(apiKey: string): string {
-  // Use first 8 chars of key as identifier (not cryptographically secret, just for tracing)
-  return `${apiKey.slice(0, 12)}...`;
+  return `sha256:${createHash("sha256").update(apiKey).digest("hex").slice(0, 16)}`;
 }
 
 export function auditLog(
