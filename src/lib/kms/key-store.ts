@@ -5,6 +5,7 @@
  */
 
 import { v4 as uuidv4 } from "uuid";
+import { openSecret, sealSecret } from "@/lib/kms/envelope";
 import {
   hybridKemGenerateKeyPair,
   hybridSigGenerateKeyPair,
@@ -25,7 +26,7 @@ export type KeyVersion = {
   algo_suite: AlgoSuiteId;
   state: KeyState;
   public_key: string;        // base64url encoded
-  encrypted_private_key: string; // base64url encoded (AES-256-GCM wrapped)
+  encrypted_private_key: string; // AES-256-GCM sealed, see kms/envelope.ts
   created_at: string;
   expires_at: string | null;
   rotated_at: string | null;
@@ -45,22 +46,8 @@ export type CreateKeyOptions = {
 const store = new Map<string, KeyVersion>();
 const tenantKeys = new Map<string, Set<string>>(); // tenant_id → Set<key_id>
 
-function wrapPrivateKey(rawKey: string, tenantId: string): string {
-  // In production: encrypt with tenant's KMS master key (AES-256-GCM)
-  // Here we mark it clearly as requiring envelope encryption
-  const envelope = {
-    v: 1,
-    tenant: tenantId,
-    created: new Date().toISOString(),
-    // key material: in prod this is AES-256-GCM encrypted
-    _raw: rawKey,
-  };
-  return Buffer.from(JSON.stringify(envelope)).toString("base64url");
-}
-
-function unwrapPrivateKey(wrapped: string): string {
-  const envelope = JSON.parse(Buffer.from(wrapped, "base64url").toString());
-  return envelope._raw as string;
+function envelopeAad(tenantId: string, keyId: string): string {
+  return `${tenantId}:${keyId}`;
 }
 
 export function kmsCreateKey(opts: CreateKeyOptions): KeyVersion {
@@ -90,7 +77,7 @@ export function kmsCreateKey(opts: CreateKeyOptions): KeyVersion {
     algo_suite: opts.algo_suite,
     state: "active",
     public_key: publicKey,
-    encrypted_private_key: wrapPrivateKey(privateKey, opts.tenant_id),
+    encrypted_private_key: sealSecret(privateKey, envelopeAad(opts.tenant_id, keyId)),
     created_at: now.toISOString(),
     expires_at: expiresAt,
     rotated_at: null,
@@ -115,7 +102,7 @@ export function kmsGetPrivateKey(keyId: string, tenantId: string): string | null
   const kv = kmsGetKey(keyId, tenantId);
   if (!kv) return null;
   if (kv.state === "revoked" || kv.state === "retired") return null;
-  return unwrapPrivateKey(kv.encrypted_private_key);
+  return openSecret(kv.encrypted_private_key, envelopeAad(tenantId, keyId));
 }
 
 export function kmsListKeys(tenantId: string): KeyVersion[] {
