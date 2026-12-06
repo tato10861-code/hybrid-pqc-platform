@@ -83,8 +83,7 @@ jobs:
       - name: pip-audit
         run: |
           pip install --quiet pip-audit
-          pip-audit -r apps/api-gateway/requirements.txt \
-            --ignore-vuln GHSA-jfh8-c2jp-5w36
+          pip-audit -r apps/api-gateway/requirements.txt
 
   # ─────────────────────────────────────────────
   # 3. Python integration tests (no native libs)
@@ -148,7 +147,7 @@ jobs:
 
       - name: Build & install liboqs
         run: |
-          git clone --depth 1 \
+          git clone --depth 1 --branch 0.16.0 \
             https://github.com/open-quantum-safe/liboqs.git /tmp/liboqs
           cmake -S /tmp/liboqs -B /tmp/liboqs/build \
             -G Ninja \
@@ -163,7 +162,7 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install -r apps/api-gateway/requirements.txt
-          pip install liboqs-python
+          pip install liboqs-python==0.16.0.2
 
       - name: Run PQC unit tests
         run: |

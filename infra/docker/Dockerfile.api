@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /build
 
 # Pin to a specific OQS release for reproducibility
-ARG OQS_VERSION=0.11.0
+ARG OQS_VERSION=0.16.0
 RUN git clone --depth 1 --branch ${OQS_VERSION} \
     https://github.com/open-quantum-safe/liboqs.git
 
@@ -48,7 +48,7 @@ WORKDIR /app
 COPY apps/api-gateway/requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir liboqs-python==0.11.0
+    && pip install --no-cache-dir liboqs-python==0.16.0.2
 
 COPY packages/crypto_core ./packages/crypto_core
 COPY apps/api-gateway/main.py .
