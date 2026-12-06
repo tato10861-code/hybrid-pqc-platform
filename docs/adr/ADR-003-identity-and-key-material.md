@@ -14,10 +14,14 @@ rest. A root key (KEK) is required for envelope encryption.
 ### Identity and authentication
 
 - Tenants authenticate with a bearer API key (`pqc_live_` + 16 random bytes).
-- **Only the SHA-256 digest of the key is persisted**; raw keys are never
-  stored, logged, or returned (keys are high-entropy random, so an unsalted
-  fast hash is acceptable — preimage resistance, not password hardness, is
-  the requirement).
+- **Only a keyed digest of the key is persisted**: HMAC-SHA256 with an
+  optional server-side pepper (`PQC_API_KEY_PEPPER`). API keys are
+  high-entropy random tokens (not passwords), so a fast hash is acceptable —
+  the HMAC pepper additionally defeats offline hash-table attacks after a
+  database leak. Raw keys are never stored, logged, or returned.
+  **Pre-1.0 breaking change:** earlier builds stored unsalted SHA-256 digests;
+  switching the pepper invalidates stored hashes, which is acceptable before
+  any production tenant exists.
 - Every audit event records only a truncated digest of the actor key.
 - The demo tenant requires explicit `PQC_DEMO_API_KEY` configuration; no demo
   credential ships in source or artifacts.

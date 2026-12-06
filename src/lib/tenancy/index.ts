@@ -4,7 +4,7 @@
  * Tenants are stored by SHA-256 of their API key; raw keys are never persisted.
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@/lib/db";
 
@@ -31,8 +31,13 @@ const DEMO: Tenant = {
 
 const memoryTenants = new Map<string, Tenant>();
 
+// API keys are high-entropy random tokens (not passwords), so a fast keyed
+// hash is sufficient: HMAC-SHA256 with an optional server-side pepper defeats
+// offline hash-table attacks after a database leak (ADR-003).
 function hashApiKey(apiKey: string): string {
-  return createHash("sha256").update(apiKey).digest("hex");
+  return createHmac("sha256", process.env.PQC_API_KEY_PEPPER ?? "")
+    .update(apiKey)
+    .digest("hex");
 }
 
 function generateApiKey(): string {

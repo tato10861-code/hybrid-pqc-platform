@@ -19,6 +19,7 @@ Security constraints:
 """
 
 import hashlib
+import hmac
 import os
 import uuid
 from datetime import datetime, timezone
@@ -71,8 +72,11 @@ if _demo_api_key:
 # Auth
 # ---------------------------------------------------------------------------
 
+# API keys are high-entropy random tokens (not passwords): a fast keyed hash
+# is sufficient — HMAC-SHA256 with an optional server-side pepper (ADR-003).
 def _hash_key(raw: str) -> str:
-    return hashlib.sha256(raw.encode()).hexdigest()
+    pepper = os.environ.get("PQC_API_KEY_PEPPER", "").encode()
+    return hmac.new(pepper, raw.encode(), hashlib.sha256).hexdigest()
 
 
 def require_tenant(x_api_key: str = Header(...)) -> str:

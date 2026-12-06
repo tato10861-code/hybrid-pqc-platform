@@ -84,7 +84,7 @@ jobs:
         run: docker build -f infra/docker/Dockerfile.api -t hybrid-pqc/api-gateway:scan .
 
       - name: Run Trivy (filesystem + image, HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.24.0
         with:
           scan-type: fs
           scan-ref: .
@@ -130,7 +130,7 @@ jobs:
           pip install --quiet cyclonedx-bom
           pip install --quiet -r apps/api-gateway/requirements.txt
           python -m cyclonedx_py requirements apps/api-gateway/requirements.txt \
-            --output-format JSON --output-file sbom-pypi.cdx.json --force
+            --output-format JSON --output-file sbom-pypi.cdx.json
 
       - name: Upload SBOM artifacts
         uses: actions/upload-artifact@v4
