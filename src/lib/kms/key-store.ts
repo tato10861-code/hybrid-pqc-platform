@@ -175,6 +175,11 @@ export function kmsGetActiveKey(tenantId: string, keyType: KeyType): KeyVersion 
   ) ?? null;
 }
 
+export function kmsKeyIsExpired(kv: KeyVersion): boolean {
+  if (!kv.expires_at) return false;
+  return new Date(kv.expires_at) < new Date();
+}
+
 export function kmsRedactedView(kv: KeyVersion): Omit<KeyVersion, "encrypted_private_key"> & { encrypted_private_key: "[REDACTED]" } {
   return { ...kv, encrypted_private_key: "[REDACTED]" };
 }
