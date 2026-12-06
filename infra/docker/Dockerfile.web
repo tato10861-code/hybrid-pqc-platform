@@ -1,7 +1,7 @@
 # Next.js web dashboard — Node.js 22 Alpine with standalone output
 #
-# Uses Next.js standalone output mode for a minimal production image:
-# only the pages and their dependencies are included.
+# Multi-stage build using root-level Next.js app.
+# Output: minimal standalone image ~100MB.
 
 # ---- Stage 1: Dependencies ----
 FROM node:22-alpine AS deps
@@ -10,8 +10,8 @@ RUN apk add --no-cache libc6-compat
 
 WORKDIR /app
 
-COPY apps/web-dashboard/package.json ./
-RUN npm install --production=false
+COPY package.json package-lock.json ./
+RUN npm ci --frozen-lockfile
 
 # ---- Stage 2: Build ----
 FROM node:22-alpine AS builder
@@ -19,14 +19,9 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
-COPY apps/web-dashboard/ .
+COPY . .
 
-# Enable standalone output for minimal production image
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN echo '{"output":"standalone"}' | \
-    node -e "const f='next.config.js'; const c=require('./'+f)||{}; c.output='standalone'; const fs=require('fs'); fs.writeFileSync(f,'module.exports='+JSON.stringify(c));" \
-    || true
-
 RUN npm run build
 
 # ---- Stage 3: Runner ----
