@@ -84,7 +84,7 @@ jobs:
         run: docker build -f infra/docker/Dockerfile.api -t hybrid-pqc/api-gateway:scan .
 
       - name: Run Trivy (filesystem + image, HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.24.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
