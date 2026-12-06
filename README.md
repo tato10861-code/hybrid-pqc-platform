@@ -8,6 +8,8 @@ Enterprise hybrid post-quantum platform: ML-KEM-768 (NIST FIPS 203) and ML-DSA-6
 [![NIST FIPS 204](https://img.shields.io/badge/NIST-FIPS%20204-green)](https://csrc.nist.gov/pubs/fips/204/final)
 [![Security Level](https://img.shields.io/badge/Security%20Level-3-orange)](docs/SECURITY_MODEL.md)
 
+**Author & sole copyright holder:** [`tato10861-code`](https://github.com/tato10861-code) — the entire platform (source code, architecture, documentation, security design) is authored and maintained by the repository owner. Copyright (c) 2026 tato10861-code. See [`LICENSE`](LICENSE.md).
+
 ---
 
 ## Why This Platform
