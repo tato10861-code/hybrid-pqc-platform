@@ -19,6 +19,7 @@ Security constraints:
 """
 
 import hashlib
+import os
 import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -40,11 +41,17 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+_CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("PQC_CORS_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_CORS_ORIGINS,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["X-API-Key", "Content-Type"],
 )
 
 # ---------------------------------------------------------------------------
@@ -53,8 +60,8 @@ app.add_middleware(
 _POLICIES: dict[str, dict] = {}
 _KEYS: dict[str, list] = {}           # tenant_id → [key_record, ...]
 _AUDIT: list[dict] = []
-_TENANTS: dict[str, str] = {          # api_key_hash → tenant_id
-    hashlib.sha256(b"pqc_live_demo_key_1234").hexdigest(): "tenant_demo"
+_TENANTS: dict[str, str] = {          # api_key_hash → tenant_id (documented read-only demo key)
+    hashlib.sha256(b"pqc_live_demo_key_readonly_1234").hexdigest(): "tenant_demo"
 }
 
 # ---------------------------------------------------------------------------
