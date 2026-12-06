@@ -19,63 +19,97 @@ Decision records: [ADR-001](adr/ADR-001-stack-unification.md) (stack roles),
 
 ---
 
-## C4 Level 1 — System Context
+## System Context (systems only)
 
-```
-                      ┌────────────────────────┐
-                      │   Tenant Operator      │
-                      │  (dashboard browser)   │
-                      └───────────┬────────────┘
-                                  │ HTTPS
-                                  ▼
-┌──────────────────────────────────────────────────────────────┐
-│                Hybrid PQC Platform (this repo)               │
-│  • multi-tenant key lifecycle (KEM + signature suites)       │
-│  • hybrid crypto operations (encapsulate/sign/verify)        │
-│  • policy, audit (hash-chained), rate limiting               │
-└──────────────────────────────┬───────────────────────────────┘
-                               │ SQL (parameterized, TLS)
-                               ▼
-                      ┌────────────────┐
-                      │ PostgreSQL 16  │
-                      │  (Neon or self)│
-                      └────────────────┘
-```
+No human actors are modeled: every interaction with the platform is
+machine-to-machine over HTTPS, authenticated by a key material header
+(`x-api-key` for tenants, `x-provisioning-secret` for provisioning).
 
-## C4 Level 2 — Containers
+```mermaid
+flowchart LR
+    subgraph EXT["External Systems"]
+        CLIENT["Tenant Applications<br/>(machine clients)"]
+        DASH["Dashboard SPA<br/>(browser session)"]
+        PROV["Provisioning Clients<br/>(tenant onboarding automation)"]
+        CI["CI/CD Pipeline<br/>(GitHub Actions)"]
+    end
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        docker-compose network                        │
-│                                                                      │
-│  ┌──────────────────┐        ┌──────────────────────────────────┐   │
-│  │ nginx :8080      │───────▶│ Next.js 16 (SYSTEM OF RECORD)    │   │
-│  │ PQC-tuned        │        │ :3000                            │   │
-│  │ buffers (16k/32k)│        │                                  │   │
-│  │ 25 MB body cap   │        │  UI: (dashboard)/* pages         │   │
-│  └──────────────────┘        │  API: /api/v1/* route handlers   │   │
-│                              │        │                         │   │
-│  ┌──────────────────┐        │        ▼                         │   │
-│  │ FastAPI :8000    │        │  src/lib server modules:         │   │
-│  │ REFERENCE ONLY   │        │   ├─ lib/tenancy   (identity)    │   │
-│  │ (ADR-001)        │        │   ├─ lib/kms       (envelope)    │   │
-│  │ liboqs engine    │        │   ├─ lib/crypto    (hybrid PQC)  │   │
-│  │ in-memory stores │        │   ├─ lib/policy                 │   │
-│  └──────────────────┘        │   └─ lib/audit     (hash chain)  │   │
-│                              └────────────┬─────────────────────┘   │
-│                                           │ SQL                      │
-│                                           ▼                          │
-│                              ┌──────────────────────────────────┐   │
-│                              │ PostgreSQL: pqc_keys,            │   │
-│                              │ pqc_tenants, pqc_audit_log,      │   │
-│                              │ pqc_policies                     │   │
-│                              └──────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
+    subgraph PLATFORM["Hybrid PQC Platform"]
+        API["REST API<br/>/api/v1/*"]
+        UI["Dashboard UI"]
+    end
+
+    DB[("PostgreSQL 16<br/>(Neon or self-hosted)")]
+
+    CLIENT -- "HTTPS · x-api-key" --> API
+    DASH -- "HTTPS · x-api-key" --> UI
+    UI -- "server-side proxy" --> API
+    PROV -- "HTTPS · x-provisioning-secret" --> API
+    API -- "TLS · parameterized SQL" --> DB
+    CI -- "test · scan · deploy" --> PLATFORM
 ```
 
-**Trust boundaries:** (1) browser ↔ nginx, (2) nginx ↔ containers,
-(3) app ↔ database, (4) code ↔ `PQC_MASTER_KEK_HEX` (the KEK must never
-enter the database or API responses).
+## Containers
+
+```mermaid
+flowchart TB
+    subgraph EDGE["Trust boundary 1 — TLS termination"]
+        NGINX["nginx reverse proxy<br/>PQC-sized buffers (16k/32k) · 25 MB body cap<br/>security headers"]
+    end
+
+    subgraph APP["Trust boundary 2 — application"]
+        NEXT["Next.js 16 — SYSTEM OF RECORD (ADR-001)<br/>UI: (dashboard)/* pages<br/>API: /api/v1/* route handlers"]
+        REF["FastAPI + liboqs — REFERENCE ONLY (ADR-001)<br/>in-memory stores · not a deployment target"]
+    end
+
+    subgraph LIB["src/lib server modules"]
+        TEN["tenancy/<br/>API-key identity · rate limiting"]
+        KMS["kms/<br/>envelope encryption (AES-256-GCM)"]
+        CRY["crypto/<br/>hybrid-kem · hybrid-sig (@noble/*)"]
+        POL["policy/"]
+        AUD["audit/<br/>append-only log + SHA-256 chain"]
+    end
+
+    subgraph DATA["Trust boundary 3 — persistence"]
+        PG[("PostgreSQL<br/>pqc_tenants · pqc_keys · pqc_audit_log · pqc_policies · pqc_rate_limits")]
+    end
+
+    subgraph KEK["Trust boundary 4 — root key material"]
+        ENV["PQC_MASTER_KEK_HEX<br/>(environment only — never in DB or API responses)"]
+    end
+
+    NGINX --> NEXT
+    NEXT --> TEN & KMS & CRY & POL & AUD
+    REF -. "interop reference" .-> CRY
+    TEN & AUD --> PG
+    KMS --> PG
+    KMS -. "seal/unseal" .-> ENV
+```
+
+## Production Deployment Topology
+
+```mermaid
+flowchart LR
+    subgraph GH["GitHub"]
+        REPO["main / PR branches"] --> ACT["GitHub Actions<br/>build · typecheck · lint · unit + integration tests<br/>CodeQL · gitleaks · Trivy · CycloneDX SBOM"]
+    end
+
+    subgraph VER["Vercel"]
+        PROD["Production deployment<br/>(main)"]
+        PREV["Preview deployments<br/>(PR branches)"]
+        FN["Next.js serverless functions<br/>/api/v1/* handlers"]
+    end
+
+    subgraph NEON["Neon"]
+        PGP[("Serverless PostgreSQL 16<br/>branch: production")]
+    end
+
+    ACT -- "deploy on green CI" --> PROD
+    ACT -- "preview on PR" --> PREV
+    PROD --> FN
+    PREV --> FN
+    FN -- "TLS · pooled connection" --> PGP
+```
 
 ## Monorepo Layout (actual)
 
@@ -146,43 +180,65 @@ lifecycle: [ADR-003](adr/ADR-003-identity-and-key-material.md).
 
 ## Key State Machine
 
-```
-        ┌──────────┐
-        │  active  │ → only state that signs/encapsulates new data
-        └────┬─────┘
-             │ rotate()  — replacement created & activated FIRST,
-             │             then the old key is demoted (no window
-             │             where the tenant has no active key)
-             ▼
-   ┌───────────────┐
-   │  verify_only  │ → still valid for verify/decapsulate (in-flight data)
-   └───────┬───────┘
-           │ retire() / revoke()
-           ▼
-     ┌──────────┐
-     │ revoked  │ → cannot be used for ANY operation; kmsGetPrivateKey
-     └──────────┘   returns null; revocation is terminal (idempotent)
+```mermaid
+stateDiagram-v2
+    [*] --> active : create()
+    active --> active : encapsulate / sign
+    active --> verify_only : rotate() - replacement activated first
+    verify_only --> verify_only : verify / decapsulate
+    verify_only --> revoked : retire() / revoke()
+    active --> revoked : revoke()
+    revoked --> [*] : terminal and idempotent
 ```
 
 Sequence — zero-downtime rotation:
 
-```
-Client            API (src/app/api/v1/keys)          KMS / DB
-  │  POST /keys/rotate   │                              │
-  │─────────────────────▶│  check policy + rate limit   │
-  │                      │  generate new hybrid pair    │
-  │                      │  seal priv (AAD tenant:key)  │
-  │                      │  INSERT new key state=active │
-  │                      │─────────────────────────────▶│
-  │                      │  UPDATE old key state=verify_only
-  │                      │─────────────────────────────▶│
-  │  ◀─ new key_id ──────│  audit(key.rotate)           │
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Tenant Client
+    participant API as POST /api/v1/keys/rotate
+    participant KMS as KMS (key-store)
+    participant DB as PostgreSQL
+    participant AU as Audit Log
+
+    C->>API: x-api-key · key_id
+    API->>API: authenticate · rate limit · policy check
+    API->>KMS: generate new hybrid pair
+    KMS->>KMS: seal private key (AES-256-GCM, AAD = tenant:key)
+    KMS->>DB: INSERT new key (state = active)
+    KMS->>DB: UPDATE old key (state = verify_only)
+    API->>AU: append key.rotate event (hash-chained)
+    API-->>C: 201 · new key_id
 ```
 
 If any step fails, the tenant always retains an active key: the replacement
 is committed before the old key is demoted.
 
----
+## Envelope Encryption Data Flow
+
+```mermaid
+flowchart TB
+    GEN["generate hybrid key pair<br/>(X25519+ML-KEM-768 or Ed25519+ML-DSA-65)"]
+    PUB["public key<br/>stored plaintext (redacted views only)"]
+    PRIV["private key"]
+    AAD["AAD = tenant_id:key_id"]
+    KEK["PQC_MASTER_KEK_HEX<br/>(environment, never persisted)"]
+    GCM["AES-256-GCM<br/>version byte 0x01 · 96-bit nonce · 128-bit tag"]
+    SEALED["sealed blob<br/>encrypted_private_key column"]
+    USE["crypto operations<br/>(decapsulate / sign)"]
+
+    GEN --> PUB & PRIV
+    PRIV --> GCM
+    KEK --> GCM
+    AAD --> GCM
+    GCM --> SEALED
+    SEALED -->|"unseal only inside the process,<br/>AAD re-verified"| USE
+```
+
+A sealed blob transplanted to another tenant or key id fails GCM
+authentication: the AAD binds every ciphertext to its tenant and key.
+
 
 ## Multi-Tenant Isolation (defense in depth)
 

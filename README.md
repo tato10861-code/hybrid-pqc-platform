@@ -39,18 +39,36 @@ docker-compose up --build
 
 ## Architecture
 
-```
-+-------------+    +------------------------+    +----------------------+
-|  Next.js 16 |    |  FastAPI API Gateway    |    |  packages/           |
-|  Dashboard  |<-->|  Multi-tenant REST API  |<-->|  crypto_core/        |
-|  (React)    |    |  Policy / KMS / Audit   |    |  kms_adapter/        |
-+-------------+    +------------------------+    +----------------------+
-       ^                       ^
-       +-------- nginx ---------+
-           (PQC-tuned buffers)
+```mermaid
+flowchart LR
+    subgraph CLIENTS["Client Systems"]
+        M2M["Tenant Applications<br/>(x-api-key)"]
+        PROV["Provisioning Automation<br/>(x-provisioning-secret)"]
+    end
+
+    subgraph PLATFORM["Hybrid PQC Platform — Next.js 16 (system of record, ADR-001)"]
+        API["REST API /api/v1/*"]
+        DASH["Dashboard UI"]
+        subgraph CORE["src/lib server modules"]
+            TEN["tenancy — identity · rate limiting"]
+            KMS["kms — AES-256-GCM envelope"]
+            CRY["crypto — hybrid KEM · signatures"]
+            AUD["audit — hash-chained log"]
+        end
+    end
+
+    PG[("PostgreSQL 16 — Neon or self-hosted")]
+    KEK["PQC_MASTER_KEK_HEX — environment only"]
+
+    M2M --> API
+    PROV --> API
+    DASH --> API
+    API --> TEN & KMS & CRY & AUD
+    TEN & KMS & AUD --> PG
+    KMS -.-> KEK
 ```
 
-**Full architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — C4 views, key-lifecycle sequence diagrams, and the KEK/DR model. Architecture decisions: [`docs/adr/`](docs/adr/) — ADR-001 defines the TypeScript stack (`src/`) as the system of record and the FastAPI/liboqs stack as a reference implementation for interop evaluation.
+**Full architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system context, containers, production deployment topology, key state machine, envelope-encryption data flow, trust boundaries, and the KEK/DR model. Architecture decisions: [`docs/adr/`](docs/adr/) — ADR-001 defines the TypeScript stack (`src/`) as the system of record and the FastAPI/liboqs stack (`reference/`) as a non-deployment reference implementation for interop evaluation.
 
 ---
 
@@ -101,7 +119,7 @@ hybrid-pqc-platform/
 │   ├── integration/        # Tenant isolation + lifecycle tests
 │   └── benchmarks/         # Latency / payload overhead reports
 ├── docs/
-│   ├── ARCHITECTURE.md     # C4 views, key lifecycle, KEK/DR model
+│   ├── ARCHITECTURE.md     # system views, key lifecycle, KEK/DR model
 │   ├── SECURITY_MODEL.md   # Threat model, invariants, SBOM
 │   ├── API_SPEC.md         # Full REST API reference
 │   ├── OPERATIONS.md       # SLOs, KEK backup/rotation runbook, IR
