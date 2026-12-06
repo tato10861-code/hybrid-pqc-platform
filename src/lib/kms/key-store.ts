@@ -6,6 +6,8 @@
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@/lib/db";
 import { openSecret, sealSecret } from "@/lib/kms/envelope";
+import { keyIsDueForRotation } from "@/lib/kms/rotation";
+import { policyGet } from "@/lib/policy";
 import {
   hybridKemGenerateKeyPair,
   hybridSigGenerateKeyPair,
@@ -105,8 +107,9 @@ async function saveKeyState(kv: KeyVersion): Promise<void> {
 export async function kmsCreateKey(opts: CreateKeyOptions): Promise<KeyVersion> {
   const keyId = `key_${uuidv4().replace(/-/g, "")}`;
   const now = new Date();
-  const expiresAt = opts.ttl_days
-    ? new Date(now.getTime() + opts.ttl_days * 86_400_000).toISOString()
+  const ttlDays = opts.ttl_days ?? (await policyGet(opts.tenant_id))?.rotation_interval_days;
+  const expiresAt = ttlDays
+    ? new Date(now.getTime() + ttlDays * 86_400_000).toISOString()
     : null;
 
   let publicKey: string;
@@ -208,9 +211,13 @@ export async function kmsGetActiveKey(tenantId: string, keyType: KeyType): Promi
   return keys.find((k) => k.state === "active" && k.key_type === keyType) ?? null;
 }
 
-export function kmsKeyIsExpired(kv: KeyVersion): boolean {
-  if (!kv.expires_at) return false;
-  return new Date(kv.expires_at) < new Date();
+export { kmsKeyIsExpired } from "@/lib/kms/rotation";
+
+export async function kmsListKeysDueForRotation(tenantId: string): Promise<KeyVersion[]> {
+  const policy = await policyGet(tenantId);
+  const interval = policy?.rotation_interval_days ?? null;
+  const keys = await kmsListKeys(tenantId);
+  return keys.filter((k) => keyIsDueForRotation(k, interval));
 }
 
 export function kmsRedactedView(kv: KeyVersion): Omit<KeyVersion, "encrypted_private_key"> & { encrypted_private_key: "[REDACTED]" } {

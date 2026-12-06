@@ -196,6 +196,28 @@ export async function auditQuery(opts: {
   return { items: rows.map(fromRow), total: Number(count.total) };
 }
 
+const EXPORT_CAP = 10_000;
+
+/**
+ * Full tenant audit export (ascending). Capped at EXPORT_CAP events so the
+ * endpoint cannot be abused to stream an unbounded table; chain hashes are
+ * preserved so any external reviewer can independently re-verify the chain.
+ */
+export async function auditExport(tenantId: string): Promise<AuditEntry[]> {
+  const sql = await db();
+  if (!sql) {
+    return memoryLog
+      .filter((e) => e.tenant_id === tenantId)
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp) || a.event_id.localeCompare(b.event_id))
+      .slice(0, EXPORT_CAP);
+  }
+  const rows = await sql`SELECT * FROM pqc_audit_log
+    WHERE tenant_id = ${tenantId}
+    ORDER BY timestamp ASC, event_id ASC
+    LIMIT ${EXPORT_CAP}`;
+  return rows.map(fromRow);
+}
+
 export async function auditStats(tenantId: string): Promise<{
   total: number;
   by_action: Record<string, number>;
