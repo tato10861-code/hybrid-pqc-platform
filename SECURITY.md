@@ -61,5 +61,5 @@ See [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md) for the full threat model.
 ## Known Limitations
 
 - The audit hash chain assumes a single serialized writer; concurrent writers can fork the chain. Enforce single-writer semantics (or adopt a Merkle-tree design) before relying on it in high-throughput production.
-- Rate limiting is per serverless instance. Deploy a shared limiter (Redis/DB counter) for multi-instance production.
+- Per-tenant rate limiting uses a shared Postgres counter (upsert); a Redis-backed limiter is an option if the DB write load becomes a bottleneck.
 - liboqs is not FIPS 140-3 validated. For FIPS-required environments, use a FIPS-validated PQC module.

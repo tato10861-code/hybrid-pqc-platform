@@ -220,7 +220,8 @@ claims.
 - [x] CI: SAST (CodeQL), secret scan (gitleaks), Trivy, SBOM (CycloneDX)
 - [ ] External KMS/HSM root (AWS KMS / Vault Transit) per ADR-003 roadmap
 - [ ] TLS termination at nginx with PQC-hybrid certificates
-- [ ] Shared rate limiter (Redis/DB counter) for multi-instance deployments
+- [x] Shared per-tenant rate limiter (Postgres upsert counter, multi-instance safe)
+- [ ] Audit hash chain: serialize writers or upgrade to a Merkle-tree design (ADR-004)
 - [ ] Structured logging → SIEM; Prometheus metrics + Grafana dashboards
 - [ ] Automated key-rotation scheduler (per-tenant `rotation_interval_days`)
 - [ ] External cryptographic review / penetration test

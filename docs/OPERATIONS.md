@@ -78,8 +78,9 @@ The KEK (`PQC_MASTER_KEK_HEX`, 32 bytes) seals every private key. Per
 
 ## 5. Scaling Notes
 
-- Rate limiting is per-instance; deploy a shared limiter (Redis/DB counter)
-  before running more than one API instance.
+- Per-tenant rate limiting is shared across instances via a Postgres upsert
+  counter (`pqc_rate_limits`); move to a Redis-backed limiter if DB write
+  load becomes a bottleneck.
 - The audit hash chain assumes a serialized writer ([ADR-004](adr/ADR-004-audit-hash-chain.md));
   route audit writes through a single queue/worker at scale.
 - PQC payloads are large (ML-DSA-65 sig ≤ 3,309 B; ML-KEM-768 ct 1,088 B):
