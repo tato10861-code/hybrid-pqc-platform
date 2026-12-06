@@ -19,7 +19,7 @@ export type Tenant = {
 
 // Demo tenant is enabled only when PQC_DEMO_API_KEY is explicitly configured;
 // no demo credential ships in the source or in production builds.
-const DEMO_API_KEY = process.env.PQC_DEMO_API_KEY ?? "";
+export const DEMO_API_KEY = process.env.PQC_DEMO_API_KEY ?? "";
 const DEMO: Tenant = {
   tenant_id: "tenant_demo",
   name: "Demo Organization",
