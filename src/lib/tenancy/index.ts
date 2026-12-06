@@ -48,8 +48,7 @@ function apiKeyPepper(): string {
 // offline hash-table attacks after a database leak (ADR-003).
 function hashApiKey(apiKey: string): string {
   return createHmac("sha256", apiKeyPepper())
-    // codeql[js/insufficient-password-hash] OK — API keys are 256-bit random tokens, not passwords; a fast keyed hash is the correct lookup primitive (ADR-003)
-    .update(apiKey)
+    .update(apiKey) // codeql[js/insufficient-password-hash] OK — keys are 256-bit random tokens, not passwords; fast keyed lookup is intended (ADR-003)
     .digest("hex");
 }
 

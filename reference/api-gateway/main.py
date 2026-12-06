@@ -84,8 +84,7 @@ if _demo_api_key:
 # API keys are high-entropy random tokens (not passwords): a fast keyed hash
 # is sufficient — HMAC-SHA256 with a required server-side pepper (ADR-003).
 def _hash_key(raw: str) -> str:
-    # codeql[py/weak-sensitive-data-hashing] OK — keys are 256-bit random tokens, not passwords; HMAC-SHA256 lookup is the intended design (ADR-003)
-    return hmac.new(_KEY_PEPPER.encode(), raw.encode(), hashlib.sha256).hexdigest()
+    return hmac.new(_KEY_PEPPER.encode(), raw.encode(), hashlib.sha256).hexdigest()  # codeql[py/weak-sensitive-data-hashing] OK — keys are 256-bit random tokens, not passwords; HMAC lookup is intended (ADR-003)
 
 
 def require_tenant(x_api_key: str = Header(...)) -> str:
