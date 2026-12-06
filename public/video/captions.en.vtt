@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.800
+PQC Forge is an enterprise platform for hybrid post-quantum cryptography. Here is how it works, and why it matters now.
+
+2
+00:00:07.000 --> 00:00:15.800
+Adversaries can record encrypted traffic today and decrypt it later, once a cryptographically relevant quantum computer exists. Data with long-term value is already at risk.
+
+3
+00:00:16.000 --> 00:00:25.800
+PQC Forge combines the NIST standards ML-KEM-768 for key exchange and ML-DSA-65 for signatures with the proven classical algorithms X25519 and Ed25519. The hybrid design stays secure while either family remains unbroken.
+
+4
+00:00:26.000 --> 00:00:33.800
+The platform gives developers and security teams a single API for key exchange, signing, and key lifecycle management.
+
+5
+00:00:34.000 --> 00:00:43.800
+Every request is authenticated to a tenant, rate-limited, and audited. Private keys are sealed with AES-256-GCM before they reach the database.
+
+6
+00:00:44.000 --> 00:00:52.800
+Keys move through a managed lifecycle. Rotation issues the replacement before demoting the old key, and revocation blocks private-key access immediately.
+
+7
+00:00:53.000 --> 00:01:02.800
+Security is designed in. Private keys are sealed at rest, API keys are stored only as keyed digests, and private material is never returned by the API. Every record is tenant-scoped, and production fails closed when a required secret is missing.
+
+8
+00:01:03.000 --> 00:01:12.800
+Integration is a few REST calls. Here, a signature verifies, and a tampered message is rejected.
+
+9
+00:01:13.000 --> 00:01:21.800
+Engineering quality is measured continuously. Unit, database, and post-quantum test suites, static analysis, container scanning, and software bills of materials all run in CI on every change.
+
+10
+00:01:22.000 --> 00:01:31.800
+We are transparent about where we are. The core platform is built and tested. Next: an independent security review, hardened production key management, and a clear path to third-party validation. We make no certification claims until they are earned.
+
+11
+00:01:32.000 --> 00:01:37.800
+Explore the platform, the code, and the documentation today.

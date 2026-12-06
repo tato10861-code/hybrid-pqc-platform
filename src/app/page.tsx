@@ -58,6 +58,7 @@ export default function LandingPage() {
             <span style={{ background: "#1a2d4a", color: "#0ea5e9", fontSize: 11, padding: "2px 8px", borderRadius: 4, fontWeight: 600 }}>v1.0</span>
           </div>
           <div style={{ display: "flex", gap: 24, alignItems: "center" }}>
+            <Link href="/overview" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 14 }}>Overview</Link>
             <Link href="/docs" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 14 }}>Docs</Link>
             <Link href="/keys" style={{ background: "#3b82f6", color: "white", padding: "8px 20px", borderRadius: 8, textDecoration: "none", fontSize: 14, fontWeight: 600 }}>Dashboard →</Link>
           </div>
