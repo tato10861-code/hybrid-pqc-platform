@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:unit": "node --experimental-strip-types --test tests/web/*.test.ts"
+    "test:unit": "node --experimental-strip-types --test tests/web/*.test.ts",
+    "test:integration": "node --import ./tests/integration/register.mjs --experimental-strip-types --test tests/integration/*.test.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -35,6 +36,7 @@
     "@radix-ui/react-tooltip": "^1.4.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/uuid": "^10.0.0",
@@ -43,6 +45,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "lucide-react": "^1.88.0",
+    "pg": "^8.23.1",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5"

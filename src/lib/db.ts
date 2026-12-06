@@ -1,16 +1,29 @@
 import { neon } from "@neondatabase/serverless";
 
-let initialized = false;
-let initializing: Promise<void> | null = null;
+export type Row = Record<string, unknown>;
+export type Handle = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Row[]>;
 
 export const databaseConfigured = Boolean(process.env.DATABASE_URL);
-const sql = databaseConfigured ? neon(process.env.DATABASE_URL!) : null;
 
-export async function dbReady(): Promise<typeof sql> {
-  if (!sql) return null;
-  if (!initialized) {
-    initializing ??= (async () => {
-      await sql!`CREATE TABLE IF NOT EXISTS pqc_keys (
+let neonHandle: Handle | null = null;
+let override: Handle | null = null;
+let migration: Promise<void> | null = null;
+
+// Test seam: lets the integration suite point the stores at a real Postgres.
+export function setDatabaseForTests(handle: Handle | null): void {
+  override = handle;
+  migration = null;
+}
+
+function resolveHandle(): Handle | null {
+  if (override) return override;
+  if (!process.env.DATABASE_URL) return null;
+  neonHandle ??= neon(process.env.DATABASE_URL) as unknown as Handle;
+  return neonHandle;
+}
+
+async function migrate(h: Handle): Promise<void> {
+  await h`CREATE TABLE IF NOT EXISTS pqc_keys (
         key_id TEXT PRIMARY KEY,
         tenant_id TEXT NOT NULL,
         key_type TEXT NOT NULL,
@@ -24,8 +37,8 @@ export async function dbReady(): Promise<typeof sql> {
         revoked_at TIMESTAMPTZ,
         metadata JSONB NOT NULL DEFAULT '{}'::jsonb
       )`;
-      await sql!`CREATE INDEX IF NOT EXISTS pqc_keys_tenant_idx ON pqc_keys (tenant_id, created_at DESC)`;
-      await sql!`CREATE TABLE IF NOT EXISTS pqc_tenants (
+  await h`CREATE INDEX IF NOT EXISTS pqc_keys_tenant_idx ON pqc_keys (tenant_id, created_at DESC)`;
+  await h`CREATE TABLE IF NOT EXISTS pqc_tenants (
         tenant_id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         api_key_hash TEXT NOT NULL UNIQUE,
@@ -33,8 +46,8 @@ export async function dbReady(): Promise<typeof sql> {
         created_at TIMESTAMPTZ NOT NULL,
         rate_limit_rpm INTEGER NOT NULL DEFAULT 100
       )`;
-      await sql!`CREATE INDEX IF NOT EXISTS pqc_tenants_created_idx ON pqc_tenants (created_at DESC)`;
-      await sql!`CREATE TABLE IF NOT EXISTS pqc_audit_log (
+  await h`CREATE INDEX IF NOT EXISTS pqc_tenants_created_idx ON pqc_tenants (created_at DESC)`;
+  await h`CREATE TABLE IF NOT EXISTS pqc_audit_log (
         event_id TEXT PRIMARY KEY,
         tenant_id TEXT NOT NULL,
         actor_id TEXT,
@@ -46,8 +59,8 @@ export async function dbReady(): Promise<typeof sql> {
         timestamp TIMESTAMPTZ NOT NULL,
         details JSONB NOT NULL DEFAULT '{}'::jsonb
       )`;
-      await sql!`CREATE INDEX IF NOT EXISTS pqc_audit_tenant_idx ON pqc_audit_log (tenant_id, timestamp DESC)`;
-      await sql!`CREATE TABLE IF NOT EXISTS pqc_policies (
+  await h`CREATE INDEX IF NOT EXISTS pqc_audit_tenant_idx ON pqc_audit_log (tenant_id, timestamp DESC)`;
+  await h`CREATE TABLE IF NOT EXISTS pqc_policies (
         tenant_id TEXT PRIMARY KEY,
         policy_id TEXT NOT NULL UNIQUE,
         kem_suite TEXT NOT NULL,
@@ -56,20 +69,24 @@ export async function dbReady(): Promise<typeof sql> {
         rotation_interval_days INTEGER NOT NULL,
         updated_at TIMESTAMPTZ NOT NULL
       )`;
-      initialized = true;
-      initializing = null;
-    })();
-    await initializing;
-  }
-  return sql;
 }
 
-// Route-facing accessor. Returns null only for local development without DATABASE_URL,
-// where the stores fall back to process memory. Production fails closed.
-export async function db(): Promise<typeof sql> {
-  const handle = await dbReady();
-  if (!handle && process.env.NODE_ENV === "production") {
-    throw new Error("DATABASE_URL is required in production");
+// Returns the SQL handle, or null for local development without a database.
+// Production fails closed: a missing database is an error, never silent in-memory storage.
+export async function db(): Promise<Handle | null> {
+  const h = resolveHandle();
+  if (!h) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("DATABASE_URL is required in production");
+    }
+    return null;
   }
-  return handle;
+  migration ??= migrate(h).catch((err) => {
+    migration = null;
+    throw err;
+  });
+  await migration;
+  return h;
 }
+
+export const dbReady = db;
