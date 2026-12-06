@@ -64,7 +64,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               Demo Tenant
             </div>
             <div style={{ fontSize: 12, color: "#94a3b8", fontFamily: "monospace", wordBreak: "break-all" }}>
-              pqc_live_demo_key...
+              {process.env.NEXT_PUBLIC_DEMO_API_KEY ? "Demo credential configured" : "Demo tenant not configured"}
             </div>
             <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>Starter Plan · 100 rpm</div>
           </div>

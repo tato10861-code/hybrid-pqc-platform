@@ -97,7 +97,9 @@ export default function DocsPage() {
 
         <div style={{ marginTop: 48, background: "#0a1628", border: "1px solid #3b82f640", borderRadius: 16, padding: "24px" }}>
           <div style={{ fontWeight: 700, fontSize: 15, color: "#3b82f6", marginBottom: 12 }}>Demo API Key</div>
-          <code style={{ fontFamily: "monospace", color: "#0ea5e9", fontSize: 14 }}>pqc_live_demo_key_readonly_1234</code>
+          <code style={{ fontFamily: "monospace", color: "#0ea5e9", fontSize: 14 }}>
+            {process.env.NEXT_PUBLIC_DEMO_API_KEY ? "Configured via NEXT_PUBLIC_DEMO_API_KEY" : "Not configured — set NEXT_PUBLIC_DEMO_API_KEY to enable the demo tenant"}
+          </code>
           <div style={{ color: "#64748b", fontSize: 13, marginTop: 8 }}>Read-only access to demo tenant. Rate limited to 100 req/min.</div>
         </div>
       </div>
