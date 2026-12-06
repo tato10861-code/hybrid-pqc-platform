@@ -28,8 +28,8 @@ const features = [
   {
     icon: "📋",
     title: "Immutable Audit Log",
-    desc: "Tamper-resistant security audit trail. No secrets or keys ever logged. GDPR and compliance ready.",
-    badge: "SOC 2",
+    desc: "Security audit trail covering key lifecycle and authentication events, for review and compliance reporting.",
+    badge: "Audit trail",
   },
   {
     icon: "🛡️",
@@ -68,16 +68,16 @@ export default function LandingPage() {
       <section style={{ padding: "100px 2rem 80px", textAlign: "center", maxWidth: 1200, margin: "0 auto" }}>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "#0c1526", border: "1px solid #1a2d4a", borderRadius: 100, padding: "6px 16px", marginBottom: 32, fontSize: 13, color: "#0ea5e9" }}>
           <span style={{ width: 8, height: 8, background: "#22c55e", borderRadius: "50%", display: "inline-block" }}></span>
-          NIST FIPS 203 · 204 · 205 Compliant
+          NIST FIPS 203 · FIPS 204 · Hybrid by design
         </div>
         <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 4.5rem)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.03em", marginBottom: 24 }}>
-          Post-Quantum Cryptography<br />
+          Protect Your Data Against<br />
           <span style={{ background: "linear-gradient(135deg, #3b82f6, #0ea5e9)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
-            as a Service
+            Quantum Adversaries — Today
           </span>
         </h1>
         <p style={{ fontSize: 20, color: "#94a3b8", maxWidth: 640, margin: "0 auto 48px", lineHeight: 1.7 }}>
-          Enterprise-grade hybrid PQC platform. Protect your data against quantum adversaries today with ML-KEM-768 + ML-DSA-65 — the new NIST standards.
+          Enterprise hybrid post-quantum platform built on ML-KEM-768 (FIPS 203) and ML-DSA-65 (FIPS 204), the new NIST standards. Every key exchange and signature is layered over X25519 and Ed25519, so security holds as long as either component is unbroken.
         </p>
         <div style={{ display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap" }}>
           <Link href="/keys" style={{ background: "#3b82f6", color: "white", padding: "14px 32px", borderRadius: 10, textDecoration: "none", fontWeight: 700, fontSize: 16 }}>
@@ -142,7 +142,7 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer style={{ borderTop: "1px solid #1a2d4a", padding: "32px 2rem", textAlign: "center", color: "#64748b", fontSize: 13 }}>
-        <div>Built on <strong style={{ color: "#3b82f6" }}>@noble/post-quantum</strong> · NIST FIPS 203/204/205 · Vercel Edge</div>
+        <div>Built on <strong style={{ color: "#3b82f6" }}>@noble/post-quantum</strong> · NIST FIPS 203/204 · Vercel Edge</div>
         <div style={{ marginTop: 8 }}>Hybrid KEM: X25519 + ML-KEM-768 · Hybrid Sig: Ed25519 + ML-DSA-65</div>
       </footer>
     </div>

@@ -1,7 +1,7 @@
 # Hybrid PQC Enterprise Platform
 
 **Enterprise-grade post-quantum cryptography as a service.**  
-NIST FIPS 203 (ML-KEM-768) + FIPS 204 (ML-DSA-65) over classical X25519 / Ed25519 — ready for commercial deployment or acquisition.
+Enterprise hybrid post-quantum platform: ML-KEM-768 (NIST FIPS 203) and ML-DSA-65 (NIST FIPS 204) layered over X25519 and Ed25519. Protect long-lived data from harvest-now-decrypt-later attacks today.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE.md)
 [![NIST FIPS 203](https://img.shields.io/badge/NIST-FIPS%20203-green)](https://csrc.nist.gov/pubs/fips/203/final)

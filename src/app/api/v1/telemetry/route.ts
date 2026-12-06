@@ -47,7 +47,7 @@ export const GET = withAuth(async (_req, { tenant }) => {
     supported_suites: supportedSuites,
     platform: {
       version: "1.0.0",
-      standards: ["NIST FIPS 203 (ML-KEM)", "NIST FIPS 204 (ML-DSA)", "NIST FIPS 205 (SLH-DSA)"],
+      standards: ["NIST FIPS 203 (ML-KEM)", "NIST FIPS 204 (ML-DSA)"],
       hybrid_mode: "X25519+ML-KEM-768 / Ed25519+ML-DSA-65",
       ietf_draft: "draft-ounsworth-cfrg-kem-combiners",
     },
