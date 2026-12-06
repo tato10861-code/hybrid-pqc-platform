@@ -80,9 +80,12 @@ async function migrate(h: Handle): Promise<void> {
       )`;
 }
 
-// Returns the SQL handle, or null for local development without a database.
-// Production fails closed: a missing database is an error, never silent in-memory storage.
+// Preview deployments are intentionally ephemeral: the read-only demo must not
+// depend on, migrate, or write to a production database. Production still
+// fails closed when DATABASE_URL is missing and always uses the configured DB.
 export async function db(): Promise<Handle | null> {
+  if (process.env.VERCEL_ENV === "preview") return null;
+
   const h = resolveHandle();
   if (!h) {
     if (process.env.NODE_ENV === "production") {
