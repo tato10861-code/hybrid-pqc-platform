@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 
 const nav = [
   { href: "/keys", label: "Key Management", icon: "🔑" },
@@ -14,6 +15,10 @@ const nav = [
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  useEffect(() => {
+    void fetch("/api/session").catch(() => undefined);
+  }, []);
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "#060b18" }}>

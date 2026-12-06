@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { tenantFromApiKey, tenantCheckRateLimit, type Tenant } from "@/lib/tenancy";
+import { DEMO_API_KEY, tenantFromApiKey, tenantCheckRateLimit, type Tenant } from "@/lib/tenancy";
 import { auditLog } from "@/lib/audit";
 
 export type AuthContext = {
@@ -33,7 +33,8 @@ export function withAuth(
   handler: (req: NextRequest, ctx: AuthContext) => Promise<NextResponse>
 ) {
   return async (req: NextRequest): Promise<NextResponse> => {
-    const apiKey = req.headers.get("x-api-key") ?? req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    const cookieDemoKey = process.env.DEMO_MODE === "true" ? req.cookies.get("pqc_demo_session")?.value : undefined;
+    const apiKey = req.headers.get("x-api-key") ?? req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? (cookieDemoKey === DEMO_API_KEY ? cookieDemoKey : undefined);
     const sourceIp = getSourceIp(req);
 
     if (!apiKey) {

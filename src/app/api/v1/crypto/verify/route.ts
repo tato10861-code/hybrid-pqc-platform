@@ -57,10 +57,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       key_state: kv.state,
       latency_ms: Math.round(latencyMs),
     });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Verification failed" },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ error: "Verification failed" }, { status: 500 });
   }
 });

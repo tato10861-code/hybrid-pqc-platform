@@ -65,10 +65,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       key_id: kv.key_id,
       latency_ms: Math.round(latencyMs),
     });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Decapsulation failed" },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ error: "Decapsulation failed" }, { status: 500 });
   }
 });

@@ -60,10 +60,7 @@ export const POST = withAuth(async (req, { tenant, apiKey, sourceIp }) => {
       public_key: kv.public_key,
       latency_ms: Math.round(latencyMs),
     });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Signing failed" },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ error: "Signing failed" }, { status: 500 });
   }
 });

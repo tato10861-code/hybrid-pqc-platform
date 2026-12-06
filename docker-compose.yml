@@ -8,8 +8,11 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_API_URL=/api
       - NEXT_PUBLIC_DEMO_API_KEY=${PQC_DEMO_API_KEY:-}
+      - PQC_MASTER_KEK_HEX=${PQC_MASTER_KEK_HEX:?Set PQC_MASTER_KEK_HEX in the environment}
+      - PROVISIONING_SECRET=${PROVISIONING_SECRET:?Set PROVISIONING_SECRET in the environment}
+      - DEMO_MODE=${DEMO_MODE:-true}
     depends_on:
       - api-gateway
     restart: unless-stopped

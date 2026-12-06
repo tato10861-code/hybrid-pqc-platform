@@ -61,8 +61,8 @@ export default function TelemetryPage() {
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 12, color: "#64748b", marginBottom: 4 }}>IETF DRAFT</div>
-            <div style={{ fontFamily: "monospace", fontSize: 12, color: "#94a3b8" }}>draft-ounsworth-cfrg-kem-combiners</div>
+            <div style={{ fontSize: 12, color: "#64748b", marginBottom: 4 }}>CONSTRUCTION STATUS</div>
+            <div style={{ fontSize: 12, color: "#f59e0b" }}>{platform.construction_status as string}</div>
           </div>
         </div>
       </div>
