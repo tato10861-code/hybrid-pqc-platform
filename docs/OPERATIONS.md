@@ -103,6 +103,20 @@ them or paste them into chats/tickets.
 | `PROVISIONING_SECRET` | Bearer for `POST /api/v1/tenants` (`openssl rand -hex 32`) | Vercel env → Production |
 | `NODE_ENV` | must be `production` for fail-closed checks | automatic on Vercel |
 
+#### 6.1.1 Secret inventory — where each credential lives
+
+| Credential | Where it is stored | Loss impact | Rotate via |
+|---|---|---|---|
+| `PQC_MASTER_KEK_HEX` | Vercel env + ≥2 independent offline backups | **Unrecoverable sealed keys** if lost with no backup | Rotate + re-seal all keys (ADR-003) |
+| `PQC_API_KEY_PEPPER` | Vercel env + offline backup | API-key lookups impossible (fail-closed) | Rotate + re-hash all tenant API keys |
+| `PROVISIONING_SECRET` | Vercel env + offline backup | Tenant provisioning blocked (fail-closed, by design) | `vercel env add` + redeploy |
+| `DATABASE_URL` | Vercel env + Neon console | Database unreachable | Neon dashboard |
+| Tenant `api_key` (`pqc_live_…`) | **Shown once** in the `POST /api/v1/tenants` response — nowhere else | Tenant loses access; re-provision or rotate | Provisioning API |
+
+Secrets must never be committed to the repository — CI enforces this with
+gitleaks. If a secret was ever exposed, treat it as compromised: rotate it
+immediately and audit the affected window.
+
 Vercel CLI example (run locally, from the repo root):
 
 ```bash
@@ -114,15 +128,22 @@ vercel env add DATABASE_URL production
 vercel --prod --force   # redeploy so the new env vars take effect
 ```
 
-Full lifecycle smoke test after deploy:
+Full lifecycle smoke test after deploy (production):
 
 ```bash
-BASE=https://<your-deployment>.vercel.app
-# 1. provision a tenant (returns the tenant's api_key — store it)
+source ~/.pqc-secrets/backup.env   # local secret backup (never commit)
+BASE=https://hybrid-pqc-platform.vercel.app
+# 1. provision a writable tenant (returns the tenant's api_key — store it,
+#    it is shown only once)
 curl -s -X POST $BASE/api/v1/tenants \
   -H "x-provisioning-secret: $PROVISIONING_SECRET" \
   -H "content-type: application/json" -d '{"name":"Acme Corp"}'
-# 2. create a KEM key / 3. sign+verify / 4. read the audit log
+# 2. create a KEM key
+TENANT_KEY="<api_key from step 1>"
+curl -s -X POST $BASE/api/v1/keys \
+  -H "x-api-key: $TENANT_KEY" -H "content-type: application/json" \
+  -d '{"key_type":"kem","algo_suite":"hybrid-kem-x25519-mlkem768"}'
+# 3. encapsulate / sign+verify / 4. read the audit log
 #    — all with the tenant api_key in the x-api-key header
 ```
 
